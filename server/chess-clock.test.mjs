@@ -24,6 +24,7 @@ test('el reloj empieza al unirse el rival, añade incremento y termina al vencer
     return { status: response.status, ...(await response.json()) };
   }
   try {
+    assert.equal((await send('', { timeControl: '2+2' })).status, 400);
     const white = await send('', { timeControl: '3+2' });
     assert.equal(white.status, 201);
     assert.equal(white.room.clock?.activeColor, null);
@@ -36,10 +37,19 @@ test('el reloj empieza al unirse el rival, añade incremento y termina al vencer
     const waiting = await send(path, undefined, white.token);
     assert.ok(waiting.room.legalMoves.some(({ from, to }) => from === 'e2' && to === 'e4'));
     time += 1200;
+    const illegal = await send(`${path}/moves`, {
+      from: 'e2', to: 'e5', version: black.room.version,
+    }, white.token);
+    assert.equal(illegal.status, 422);
     const move = await send(`${path}/moves`, { from: 'e2', to: 'e4', version: black.room.version }, white.token);
     assert.equal(move.status, 200);
     assert.equal(move.room.clock.whiteMs, 180_800);
     assert.equal(move.room.clock.activeColor, 'b');
+    const duplicate = await send(`${path}/moves`, {
+      from: 'e2', to: 'e4', version: black.room.version,
+    }, white.token);
+    assert.equal(duplicate.status, 409);
+    assert.equal((await send(path, undefined, white.token)).room.clock.whiteMs, 180_800);
     time += 180_000;
     const late = await send(`${path}/moves`, { from: 'e7', to: 'e5', version: move.room.version }, black.token);
     assert.equal(late.status, 409);
