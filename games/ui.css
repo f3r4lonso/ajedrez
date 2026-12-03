@@ -1,0 +1,69 @@
+/* Acabado compartido para los juegos del portal. */
+:root {
+  color-scheme: dark;
+  --sma-focus: #8be9ff;
+}
+
+::selection {
+  color: #071116;
+  background: #8be9ff;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+canvas:focus-visible {
+  outline: 3px solid var(--sma-focus);
+  outline-offset: 3px;
+}
+
+button:not(:disabled) {
+  transition:
+    filter 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+button:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.hud,
+.panel-box,
+.control-panel,
+.game-hud {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+}
+
+.overlay {
+  background: rgb(7 10 16 / 88%);
+  backdrop-filter: blur(8px);
+}
+
+.controls-hint {
+  padding: 8px 14px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 999px;
+  background: rgb(8 11 17 / 78%);
+  text-align: center;
+}
+
+canvas {
+  max-width: min(96vw, 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

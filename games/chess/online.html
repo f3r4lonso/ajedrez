@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ajedrez 1 vs 1 online</title>
+    <link rel="stylesheet" href="online.css" />
+    <link rel="stylesheet" href="../online/room-chat.css" />
+    <link rel="stylesheet" href="../ui.css" />
+    <script src="online.js" type="module"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="index.html">Volver a Ajedrez local</a>
+        <h1>Ajedrez online</h1>
+        <p>Dos jugadores, dos dispositivos. Sin cuentas.</p>
+      </header>
+      <p id="online-status" role="status">Cargando…</p>
+      <p id="online-error" role="alert" hidden></p>
+      <div class="actions piece-settings">
+        <label for="piece-style">Estilo de piezas</label>
+        <select id="piece-style">
+          <option value="clasico">Clásico</option>
+          <option value="cielo-e-infierno">Cielo e infierno</option>
+          <option value="elfos-y-orcos">Elfos y orcos</option>
+        </select>
+      </div>
+      <section id="lobby" aria-label="Sala de ajedrez">
+        <button id="enter" type="button" disabled>Crear sala privada</button>
+      </section>
+      <section id="invitation" aria-label="Invitación" hidden>
+        <label for="invite-link">Enlace para tu rival</label>
+        <div class="actions">
+          <input id="invite-link" type="url" readonly />
+          <button id="copy" type="button">Copiar enlace</button>
+        </div>
+      </section>
+      <div id="online-game" hidden>
+        <div id="chessboard" aria-label="Tablero de ajedrez"></div>
+        <div class="actions below">
+          <label for="promotion">Coronar peón como</label>
+          <select id="promotion">
+            <option value="q">Dama</option>
+            <option value="r">Torre</option>
+            <option value="b">Alfil</option>
+            <option value="n">Caballo</option>
+          </select>
+          <button id="resign" type="button">Rendirse</button>
+          <a id="fresh" href="online.html" hidden>Crear otra sala</a>
+        </div>
+        <section id="chess-chat" class="room-chat" aria-label="Chat de la partida"></section>
+      </div>
+    </main>
+    <script src="../ui.js"></script>
+  </body>
+</html>
