@@ -2,10 +2,12 @@
    Ajedrez - Reglas clasicas + Enroque + Sonido
    ============================================================ */
 
+import { mountBoardArt } from './board-art.js';
 import { mountPieceArt } from './piece-art.js';
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
+const boardImage = mountBoardArt(document.getElementById('board-style'));
 const pieceImage = mountPieceArt(document.getElementById('piece-style'));
 const capWEl = document.getElementById('cap-w');
 const capBEl = document.getElementById('cap-b');
@@ -14,7 +16,17 @@ const turnBadge = document.getElementById('turn-badge');
 const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayMsg = document.getElementById('overlay-msg');
+const overlayArt = document.getElementById('overlay-art');
 const btnRestart = document.getElementById('btn-restart');
+const RESULT_ART = {
+  victory: new URL('./assets/results/victory.webp', import.meta.url).href,
+  defeat: new URL('./assets/results/defeat.webp', import.meta.url).href,
+};
+// Precarga los carteles para que aparezcan sin parpadeo al terminar.
+for (const source of Object.values(RESULT_ART)) {
+  const image = new Image();
+  image.src = source;
+}
 const modeSel = document.getElementById('game-mode');
 const speedSel = document.getElementById('ai-speed');
 const colorSel = document.getElementById('player-color');
@@ -1081,6 +1093,14 @@ function insufficientMaterial() {
   return total <= 1;
 }
 
+function resultOutcome(winner) {
+  if (!winner) return null;
+  // Contra la IA el cartel habla del jugador; en local y en IA vs IA se usa
+  // el color ganador, igual que el arte (rey blanco frente a rey oscuro).
+  if (mode === 'pve') return winner === playerColor ? 'victory' : 'defeat';
+  return winner === 'w' ? 'victory' : 'defeat';
+}
+
 function endGame(winner, reason = 'Fin de la partida.') {
   gameOver = true;
   stopAI();
@@ -1092,6 +1112,17 @@ function endGame(winner, reason = 'Fin de la partida.') {
     : 'Tablas';
   overlayTitle.style.color =
     winner === 'w' ? 'var(--accent)' : winner === 'b' ? 'var(--danger)' : 'var(--text)';
+  const outcome = resultOutcome(winner);
+  if (outcome) {
+    overlayArt.src = RESULT_ART[outcome];
+    overlayArt.alt = outcome === 'victory' ? 'Victoria' : 'Derrota';
+    overlayArt.hidden = false;
+    overlay.classList.add('has-art');
+  } else {
+    overlayArt.hidden = true;
+    overlayArt.removeAttribute('src');
+    overlay.classList.remove('has-art');
+  }
   overlayMsg.textContent = reason;
   overlay.classList.add('show');
   updateTurnUI();
@@ -1113,12 +1144,22 @@ if (window.Scores) Scores.mountButton('chess', 'Ajedrez');
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+  const art = boardImage();
+  if (art) {
+    ctx.drawImage(art, 0, 0, canvas.width, canvas.height);
+  } else {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const isLight = (r + c) % 2 === 0;
+        ctx.fillStyle = isLight ? C_LIGHT : C_DARK;
+        ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+      }
+    }
+  }
+
+  const checkedKing = kingInCheck(turn) ? findKing(turn) : null;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-      const isLight = (r + c) % 2 === 0;
-      ctx.fillStyle = isLight ? C_LIGHT : C_DARK;
-      ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
-
       if (selected && selected.r === r && selected.c === c) {
         ctx.fillStyle = C_SELECT;
         ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
@@ -1140,8 +1181,8 @@ function draw() {
           ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
         }
       }
-      const k = findKing(turn);
-      if (k && kingInCheck(turn) && k.r === r && k.c === c) {
+      const k = checkedKing;
+      if (k && k.r === r && k.c === c) {
         ctx.fillStyle = C_CHECK;
         ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
       }
@@ -1215,7 +1256,9 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 btnRestart.addEventListener('click', () => {
-  overlay.classList.remove('show');
+  overlay.classList.remove('show', 'has-art');
+  overlayArt.hidden = true;
+  overlayArt.removeAttribute('src');
   initBoard();
   scheduleAI();
 });

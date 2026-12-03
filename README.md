@@ -1,7 +1,8 @@
 # Ajedrez
 
 Minijuego de ajedrez independiente. Incluye modos locales, IA con Stockfish,
-partidas privadas por enlace, chat y tres estilos de piezas.
+partidas privadas por enlace, chat, cuatro estilos de piezas y cuatro estilos
+de tablero.
 
 ## Ejecutarlo
 

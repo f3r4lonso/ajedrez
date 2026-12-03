@@ -8,6 +8,7 @@ en casillas pequeñas.
 - `clasico/`: piezas tradicionales blancas y negras.
 - `cielo-e-infierno/`: ángeles y demonios.
 - `elfos-y-orcos/`: elfos y orcos.
+- `dota-2/`: héroes de Dota 2, con ejército claro y ejército oscuro.
 
 Los nombres siguen el formato `{color}{pieza}.png`: `w` para blancas y `b`
 para negras; `p` para peón, `r` para torre, `n` para caballo, `b` para alfil,

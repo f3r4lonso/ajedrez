@@ -18,12 +18,21 @@
       </header>
       <p id="online-status" role="status">Cargando…</p>
       <p id="online-error" role="alert" hidden></p>
+      <img id="online-result" class="result-art" alt="" hidden />
       <div class="actions piece-settings">
         <label for="piece-style">Estilo de piezas</label>
         <select id="piece-style">
           <option value="clasico">Clásico</option>
           <option value="cielo-e-infierno">Cielo e infierno</option>
           <option value="elfos-y-orcos">Elfos y orcos</option>
+          <option value="dota-2">Dota 2</option>
+        </select>
+        <label for="board-style">Estilo de tablero</label>
+        <select id="board-style">
+          <option value="clasico">Clásico</option>
+          <option value="elfos">Bosque élfico</option>
+          <option value="orcos">Fortaleza orca</option>
+          <option value="infierno">Infierno de lava</option>
         </select>
       </div>
       <section id="lobby" aria-label="Sala de ajedrez">

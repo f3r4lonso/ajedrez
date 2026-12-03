@@ -1,4 +1,4 @@
-const styles = ['clasico', 'cielo-e-infierno', 'elfos-y-orcos'];
+const styles = ['clasico', 'cielo-e-infierno', 'elfos-y-orcos', 'dota-2'];
 const storageKey = 'sma_chess_piece_style';
 const cache = new Map();
 

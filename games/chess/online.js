@@ -1,4 +1,5 @@
 import { mountRoomChat } from '../online/room-chat.js';
+import { mountBoardArt } from './board-art.js';
 import { mountPieceArt } from './piece-art.js';
 
 (() => {
@@ -11,6 +12,16 @@ import { mountPieceArt } from './piece-art.js';
   const pieces = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
   const pieceNames = { k: 'rey', q: 'dama', r: 'torre', b: 'alfil', n: 'caballo', p: 'peón' };
   const pieceImage = mountPieceArt($('piece-style'), draw);
+  const boardArt = mountBoardArt($('board-style'), applyBoardArt);
+  const resultArt = $('online-result');
+  const RESULT_ART = {
+    victory: new URL('./assets/results/victory.webp', import.meta.url).href,
+    defeat: new URL('./assets/results/defeat.webp', import.meta.url).href,
+  };
+  for (const source of Object.values(RESULT_ART)) {
+    const image = new Image();
+    image.src = source;
+  }
   let room,
     player,
     selected,
@@ -45,6 +56,12 @@ import { mountPieceArt } from './piece-art.js';
   function showError(text = '') {
     error.textContent = text;
     error.hidden = !text;
+  }
+
+  function applyBoardArt() {
+    const image = boardArt();
+    const value = image ? `url("${image.src}")` : '';
+    for (const { button } of buttons.values()) button.style.backgroundImage = value;
   }
 
   async function api(path, method = 'GET', data = {}, credential = player) {
@@ -92,6 +109,7 @@ import { mountPieceArt } from './piece-art.js';
           button = document.createElement('button');
         button.type = 'button';
         button.className = `square${(r + c) % 2 ? ' dark' : ''}`;
+        button.style.backgroundPosition = `${(files.indexOf(file) / 7) * 100}% ${(ranks.indexOf(rank) / 7) * 100}%`;
         button.onclick = () => choose(square);
         const piece = document.createElement('span');
         piece.setAttribute('aria-hidden', 'true');
@@ -109,6 +127,7 @@ import { mountPieceArt } from './piece-art.js';
     }
     $('lobby').hidden = true;
     $('online-game').hidden = false;
+    applyBoardArt();
     accept(data);
     mountRoomChat($('chess-chat'), { request: api, game: 'chess', room: room.id });
     setTimeout(sync, 900);
@@ -156,16 +175,30 @@ import { mountPieceArt } from './piece-art.js';
     $('resign').disabled = !room.ready || !!room.result || busy || offline;
     $('fresh').hidden = !room.result;
     if (room.result) {
+      if (room.result.winner) {
+        const won = room.result.winner === room.color;
+        const source = won ? RESULT_ART.victory : RESULT_ART.defeat;
+        if (resultArt.src !== source) resultArt.src = source;
+        resultArt.alt = won ? 'Victoria' : 'Derrota';
+        resultArt.hidden = false;
+      } else {
+        resultArt.hidden = true;
+        resultArt.removeAttribute('src');
+      }
       say(
         `${room.result.winner ? `Ganan ${names[room.result.winner].toLowerCase()}` : 'Tablas'}: ${room.result.reason}.`,
       );
-    } else if (offline) say('Se perdió la conexión. Intentando recuperar la partida…');
-    else if (!room.ready)
-      say('Eres Blancas. Comparte el enlace; la partida empieza cuando entre tu rival.');
-    else
-      say(
-        `Eres ${names[room.color]}. ${room.turn === room.color ? 'Es tu turno.' : `Turno de ${names[room.turn]}.`}${room.last ? ` Última jugada: ${room.last.san}.` : ''}`,
-      );
+    } else {
+      resultArt.hidden = true;
+      resultArt.removeAttribute('src');
+      if (offline) say('Se perdió la conexión. Intentando recuperar la partida…');
+      else if (!room.ready)
+        say('Eres Blancas. Comparte el enlace; la partida empieza cuando entre tu rival.');
+      else
+        say(
+          `Eres ${names[room.color]}. ${room.turn === room.color ? 'Es tu turno.' : `Turno de ${names[room.turn]}.`}${room.last ? ` Última jugada: ${room.last.san}.` : ''}`,
+        );
+    }
   }
 
   async function sync() {
