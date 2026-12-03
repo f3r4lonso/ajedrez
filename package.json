@@ -8,9 +8,13 @@
   },
   "scripts": {
     "start": "node server/chess.mjs",
-    "test": "node --test server/*.test.mjs"
+    "test": "node --test server/*.test.mjs",
+    "test:e2e": "playwright test -c tests/playwright.config.mjs"
   },
   "dependencies": {
     "chess.js": "1.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
   }
 }

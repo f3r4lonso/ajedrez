@@ -2,35 +2,10 @@
    Ajedrez - Reglas clasicas + Enroque + Sonido
    ============================================================ */
 
-import { mountBoardArt } from './board-art.js';
-import { mountPieceArt } from './piece-art.js';
+import { colorNames, say, showResult } from './board.js';
 
-const canvas = document.getElementById('board');
-const ctx = canvas.getContext('2d');
-const boardImage = mountBoardArt(document.getElementById('board-style'));
-const pieceImage = mountPieceArt(document.getElementById('piece-style'));
-const capWEl = document.getElementById('cap-w');
-const capBEl = document.getElementById('cap-b');
-const turnText = document.getElementById('turn-text');
-const turnBadge = document.getElementById('turn-badge');
-const overlay = document.getElementById('overlay');
-const overlayTitle = document.getElementById('overlay-title');
-const overlayMsg = document.getElementById('overlay-msg');
-const overlayArt = document.getElementById('overlay-art');
-const btnRestart = document.getElementById('btn-restart');
-const RESULT_ART = {
-  victory: new URL('./assets/results/victory.webp', import.meta.url).href,
-  defeat: new URL('./assets/results/defeat.webp', import.meta.url).href,
-};
-// Precarga los carteles para que aparezcan sin parpadeo al terminar.
-for (const source of Object.values(RESULT_ART)) {
-  const image = new Image();
-  image.src = source;
-}
-const modeSel = document.getElementById('game-mode');
-const speedSel = document.getElementById('ai-speed');
-const colorSel = document.getElementById('player-color');
-const levelSel = document.getElementById('ai-level');
+const $ = (id) => document.getElementById(id);
+let boardView;
 
 // Niveles de la IA (motor Stockfish). elo = null => fuerza maxima.
 //   blunder: probabilidad de jugar una jugada legal al azar (solo Novato).
@@ -75,20 +50,11 @@ const AI_LEVELS = {
 };
 let aiLevel = 'advanced';
 
-const TILE = 70;
 const ROWS = 8,
   COLS = 8;
 const AI_DEPTH = 2;
 const MATE_SCORE = 100000;
 const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
-
-const C_LIGHT = '#f0d9b5';
-const C_DARK = '#b58863';
-const C_SELECT = 'rgba(0, 217, 255, 0.35)';
-const C_MOVE = 'rgba(0, 217, 255, 0.2)';
-const C_LAST = 'rgba(255, 193, 7, 0.3)';
-const C_CHECK = 'rgba(255, 71, 87, 0.25)';
-const C_CASTLE = 'rgba(0, 255, 150, 0.25)';
 
 let board = []; // null o {player, type, hasMoved}
 let turn = 'w';
@@ -97,30 +63,39 @@ let gameOver = false;
 let captured = { w: 0, b: 0 };
 let lastMove = null;
 let audioCtx = null;
+let started = false;
+let resultMessage = '';
 
 // 'pvp' = 1 vs 1 | 'pve' = 1 vs IA | 'eve' = IA vs IA
 let mode = 'pve';
 let playerColor = 'w';
-let aiSpeed = 800;
+const DEFAULT_AI_SPEED_MS = 800;
+let aiSpeed = DEFAULT_AI_SPEED_MS;
 let aiTimer = null;
 let aiThinking = false;
 
-const UNICODE = {
-  w: { p: '♙', r: '♖', n: '♘', b: '♗', q: '♕', k: '♔' },
-  b: { p: '♟', r: '♜', n: '♞', b: '♝', q: '♛', k: '♚' },
-};
+const PROMOTIONS = ['q', 'r', 'b', 'n'];
+const WIN_POINTS = 1000;
+const CAPTURE_POINTS = 50;
+const DRAW_POINTS = 300;
 
 // ============ SONIDO ============
-function initAudio() {
+export function initAudio() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
   if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    try {
+      audioCtx = new Audio();
+    } catch {
+      return;
+    }
   }
   // iOS y algunos navegadores dejan el audio suspendido hasta un toque.
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (audioCtx.state === 'suspended') void audioCtx.resume().catch(() => {});
 }
 
-function playSound(type) {
-  if (!audioCtx) return;
+export function playSound(type) {
+  if (!audioCtx || audioCtx.state !== 'running' || document.hidden) return;
   const t = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -169,6 +144,13 @@ function playSound(type) {
       o.start(t + i * 0.1);
       o.stop(t + i * 0.1 + 0.2);
     });
+  } else if (type === 'tick') {
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.06, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    osc.start(t);
+    osc.stop(t + 0.07);
   } else if (type === 'gameover') {
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(300, t);
@@ -219,6 +201,8 @@ function initBoard() {
   turn = 'w';
   selected = null;
   gameOver = false;
+  started = false;
+  resultMessage = '';
   captured = { w: 0, b: 0 };
   lastMove = null;
   epTarget = null;
@@ -226,9 +210,6 @@ function initBoard() {
   positionCounts = {};
   moveHistory = [];
   stopAI();
-  capWEl.textContent = '0';
-  capBEl.textContent = '0';
-  updateTurnUI();
 }
 
 // Estado para en passant y reglas de tablas.
@@ -614,7 +595,7 @@ function applyMoveToBoard(fromR, fromC, toR, toC, move) {
   board[toR][toC] = { ...piece, hasMoved: true };
   board[fromR][fromC] = null;
   if (piece.type === 'p' && (toR === 0 || toR === ROWS - 1)) {
-    board[toR][toC].type = 'q';
+    board[toR][toC].type = move.promotion || 'q';
   }
 }
 
@@ -649,7 +630,7 @@ function makeMove(fromR, fromC, toR, toC, move) {
   const uci =
     move.castle === 'fromRook'
       ? uciSq(toR, toC) + uciSq(move.kingTo.r, move.kingTo.c)
-      : uciSq(fromR, fromC) + uciSq(toR, toC) + (isPromotion ? 'q' : '');
+      : uciSq(fromR, fromC) + uciSq(toR, toC) + (isPromotion ? move.promotion || 'q' : '');
 
   applyMoveToBoard(fromR, fromC, toR, toC, move);
 
@@ -661,11 +642,8 @@ function makeMove(fromR, fromC, toR, toC, move) {
   if (isPromotion) playSound('promote');
   else if (!isCapture && !move.castle) playSound('move');
 
-  capWEl.textContent = captured.w;
-  capBEl.textContent = captured.b;
   lastMove = { from: { r: fromR, c: fromC }, to: { r: toR, c: toC } };
   turn = turn === 'w' ? 'b' : 'w';
-  updateTurnUI();
 
   // Si el movimiento deja al propio rey en jaque, es invalido: deshacer
   const mover = turn === 'w' ? 'b' : 'w';
@@ -677,10 +655,7 @@ function makeMove(fromR, fromC, toR, toC, move) {
       board[fromR][toC] = target;
     } else undoMoveOnBoard(fromR, fromC, toR, toC, move, piece, target);
     if (isCapture) captured[target.player === 'w' ? 'b' : 'w']--;
-    capWEl.textContent = captured.w;
-    capBEl.textContent = captured.b;
     turn = turn === 'w' ? 'b' : 'w';
-    updateTurnUI();
     return false;
   }
 
@@ -814,6 +789,13 @@ function chooseAIMove(player, depth = AI_DEPTH) {
   return best;
 }
 
+// Este módulo también se importa en el Worker de respaldo sin montar la UI.
+export function evaluateFallback(position, enPassant, player, depth) {
+  board = position;
+  epTarget = enPassant;
+  return chooseAIMove(player, depth);
+}
+
 // ============ STOCKFISH (WASM, en un Web Worker) ============
 const SF_PATH = '../vendor/stockfish/stockfish-19-lite-single.js';
 let sf = null;
@@ -822,19 +804,17 @@ let sfReadyPromise = null;
 let sfPending = []; // resolvers de busquedas en curso (una 'bestmove' por cada 'go')
 let sfUciOk = null;
 
-function sfFail(reason) {
+function sfFail() {
   if (sfFailed) return;
   sfFailed = true;
-  console.warn('Stockfish no disponible, uso el motor basico:', reason);
   if (sf) {
     try {
       sf.terminate();
-    } catch (_) {}
+    } catch {}
     sf = null;
   }
   sfPending.splice(0).forEach((res) => res(null));
   if (sfUciOk) sfUciOk(false);
-  updateTurnUI();
 }
 
 function initEngine() {
@@ -842,14 +822,14 @@ function initEngine() {
   sfReadyPromise = new Promise((resolve) => {
     try {
       sf = new Worker(SF_PATH);
-    } catch (e) {
-      sfFail(e && e.message);
+    } catch {
+      sfFail();
       resolve(false);
       return;
     }
     let step = 'uci';
     const timer = setTimeout(() => {
-      sfFail('tiempo de carga agotado');
+      sfFail();
       resolve(false);
     }, 15000);
     sfUciOk = (ok) => {
@@ -857,7 +837,8 @@ function initEngine() {
       resolve(ok);
     };
     sf.onerror = (e) => {
-      sfFail(e && e.message);
+      e.preventDefault();
+      sfFail();
       resolve(false);
     };
     sf.onmessage = (ev) => {
@@ -901,7 +882,7 @@ function uciToLegalMove(uci, player) {
     fr = 8 - Number(uci[1]);
   const tc = uci.charCodeAt(2) - 97,
     tr = 8 - Number(uci[3]);
-  return (
+  const move = (
     legalMovesFor(player).find(
       (m) =>
         m.move.castle !== 'fromRook' &&
@@ -911,10 +892,48 @@ function uciToLegalMove(uci, player) {
         m.to.c === tc,
     ) || null
   );
+  if (move && PROMOTIONS.includes(uci[4])) move.move.promotion = uci[4];
+  return move;
+}
+
+let fallbackWorker;
+let finishFallback;
+
+function cancelFallback() {
+  fallbackWorker?.terminate();
+  fallbackWorker = null;
+  finishFallback?.(null);
+  finishFallback = null;
+}
+
+function pickFallback(player, depth) {
+  return new Promise((resolve) => {
+    // Si todos los Workers están deshabilitados, basta una jugada legal.
+    const emergencyMove = () => legalMovesFor(player).find(({ move }) => move.castle !== 'fromRook');
+    try {
+      fallbackWorker = new Worker(new URL('./fallback-worker.js', import.meta.url), { type: 'module' });
+    } catch {
+      resolve(emergencyMove());
+      return;
+    }
+    finishFallback = resolve;
+    const worker = fallbackWorker;
+    const finish = (move) => {
+      if (worker !== fallbackWorker) return;
+      resolve(move);
+      cancelFallback();
+    };
+    worker.onmessage = ({ data }) => finish(data);
+    worker.onerror = (event) => {
+      event.preventDefault();
+      finish(emergencyMove());
+    };
+    worker.postMessage({ board, epTarget, player, depth });
+  });
 }
 
 // Devuelve una jugada {from,to,move} para 'player' segun el nivel elegido.
-async function pickAIMove(player) {
+async function pickAIMove(player, token) {
   const L = AI_LEVELS[aiLevel];
   if (L.blunder && Math.random() < L.blunder) {
     const all = legalMovesFor(player);
@@ -922,18 +941,19 @@ async function pickAIMove(player) {
   }
   if (!sfFailed) {
     const ok = await initEngine();
+    if (token !== aiToken) return null;
     if (ok && !sfFailed) {
       const uci = await sfBestMove(aiLevel);
+      if (token !== aiToken) return null;
       const mv = uciToLegalMove(uci, player);
       if (mv) return mv;
-      if (uci) console.warn('Jugada de Stockfish no reconocida:', uci);
     }
   }
-  return chooseAIMove(player, L.fallbackDepth);
+  return pickFallback(player, L.fallbackDepth);
 }
 
 function isAITurn() {
-  if (gameOver) return false;
+  if (!started || gameOver) return false;
   if (mode === 'eve') return true;
   if (mode === 'pve') return turn !== playerColor;
   return false;
@@ -948,12 +968,13 @@ function stopAI() {
     aiTimer = null;
   }
   if (aiThinking && sf && sfPending.length) sf.postMessage('stop');
+  cancelFallback();
   aiThinking = false;
 }
 
 function scheduleAI() {
   stopAI();
-  if (!isAITurn()) {
+  if (document.hidden || !isAITurn()) {
     updateTurnUI();
     return;
   }
@@ -970,7 +991,7 @@ function scheduleAI() {
       return;
     }
 
-    const move = await pickAIMove(turn);
+    const move = await pickAIMove(turn, token);
     if (token !== aiToken || gameOver || !isAITurn()) return; // partida reiniciada o cambiada
     if (move) {
       makeMove(move.from.r, move.from.c, move.to.r, move.to.c, move.move);
@@ -986,46 +1007,75 @@ function scheduleAI() {
   }, aiSpeed);
 }
 
-function selectCell(r, c) {
-  if (gameOver || isAITurn()) return;
+function selectCell(square) {
+  if (!started || gameOver || isAITurn()) return;
   initAudio();
-
+  const c = 'abcdefgh'.indexOf(square[0]);
+  const r = 8 - Number(square[1]);
   const cell = board[r][c];
 
   if (selected) {
-    const piece = board[selected.r][selected.c];
-    const moves = validMoves(piece, selected.r, selected.c);
-    const mv = moves.find((m) => m.r === r && m.c === c);
-    if (mv) {
-      const ok = makeMove(selected.r, selected.c, r, c, mv);
-      selected = null;
-      if (ok) scheduleAI();
+    const from = selected;
+    const candidate = legalMovesFor(turn).find(({ from: origin, to }) =>
+      origin.r === from.r && origin.c === from.c && to.r === r && to.c === c);
+    if (candidate) {
+      const commit = (promotion) => {
+        makeMove(from.r, from.c, r, c, { ...candidate.move, promotion });
+        selected = null;
+        scheduleAI();
+      };
+      if (board[from.r][from.c].type === 'p' && (r === 0 || r === ROWS - 1)) {
+        boardView.promote(turn, square, PROMOTIONS, commit);
+      } else commit();
       return;
     }
-    // Cambiar seleccion a otra pieza propia
-    if (cell && cell.player === turn) {
-      selected = { r, c };
-    } else {
+    if (from.r === r && from.c === c) {
       selected = null;
+      updateTurnUI();
+      return;
     }
-    return;
   }
+  selected = cell?.player === turn ? { r, c } : null;
+  updateTurnUI();
+}
 
-  if (cell && cell.player === turn) {
-    selected = { r, c };
+const toSquare = (position) => position && uciSq(position.r, position.c);
+
+function preview() {
+  const pieces = new Map();
+  for (const [r, row] of board.entries()) {
+    for (const [c, p] of row.entries()) {
+      if (p) pieces.set(uciSq(r, c), { color: p.player, type: p.type });
+    }
   }
+  return { pieces };
 }
 
 function updateTurnUI() {
-  turnText.textContent = turn === 'w' ? 'Turno: Blancas' : 'Turno: Negras';
-  const base = turn === 'w' ? 'BLANCAS JUGAN' : 'NEGRAS JUGAN';
-  const lvl = AI_LEVELS[aiLevel].label.toUpperCase();
-  turnBadge.textContent = aiThinking ? `${base} · IA (${lvl}) PENSANDO...` : base;
-  if (sfFailed && mode !== 'pvp')
-    turnBadge.textContent += ' · MOTOR BASICO (abre con servidor local)';
-  turnBadge.style.background = turn === 'w' ? 'rgba(0, 217, 255, 0.1)' : 'rgba(255, 71, 87, 0.1)';
-  turnBadge.style.borderColor = turn === 'w' ? 'var(--accent)' : 'var(--danger)';
-  turnBadge.style.color = turn === 'w' ? 'var(--accent)' : 'var(--danger)';
+  const playable = started && !gameOver && !isAITurn();
+  const moves = playable ? legalMovesFor(turn).map(({ from, to, move }) => ({
+    from: toSquare(from),
+    to: toSquare(to),
+    castle: move.castle === 'kingside' ? 'king' : move.castle === 'queenside' ? 'queen' : undefined,
+  })) : [];
+  boardView.render({
+    ...preview(), playable, turn, moves, selected: toSquare(selected),
+    last: lastMove && { from: toSquare(lastMove.from), to: toSquare(lastMove.to) },
+    checked: kingInCheck(turn) && toSquare(findKing(turn)),
+  });
+  $('cap-w').textContent = captured.w;
+  $('cap-b').textContent = captured.b;
+  const start = $('btn-start');
+  const restart = $('btn-restart');
+  start.hidden = started;
+  restart.hidden = !started;
+  if (!started) say('Pulsa «Empezar partida» para jugar.');
+  else if (gameOver) say(resultMessage);
+  else {
+    const thinking = aiThinking ? ` · IA (${AI_LEVELS[aiLevel].label}) pensando…` : '';
+    const fallback = sfFailed && mode !== 'pvp' ? ' · Motor de respaldo' : '';
+    say(`Turno: ${colorNames[turn]}${thinking}${fallback}`);
+  }
 }
 
 function checkEnd() {
@@ -1105,26 +1155,8 @@ function endGame(winner, reason = 'Fin de la partida.') {
   gameOver = true;
   stopAI();
   playSound('gameover');
-  overlayTitle.textContent = winner
-    ? winner === 'w'
-      ? '¡Blancas ganan!'
-      : '¡Negras ganan!'
-    : 'Tablas';
-  overlayTitle.style.color =
-    winner === 'w' ? 'var(--accent)' : winner === 'b' ? 'var(--danger)' : 'var(--text)';
-  const outcome = resultOutcome(winner);
-  if (outcome) {
-    overlayArt.src = RESULT_ART[outcome];
-    overlayArt.alt = outcome === 'victory' ? 'Victoria' : 'Derrota';
-    overlayArt.hidden = false;
-    overlay.classList.add('has-art');
-  } else {
-    overlayArt.hidden = true;
-    overlayArt.removeAttribute('src');
-    overlay.classList.remove('has-art');
-  }
-  overlayMsg.textContent = reason;
-  overlay.classList.add('show');
+  resultMessage = `${winner ? `¡Ganan las ${colorNames[winner].toLowerCase()}!` : 'Tablas.'} ${reason}`;
+  showResult(resultOutcome(winner));
   updateTurnUI();
   recordScore(winner);
 }
@@ -1133,169 +1165,66 @@ function endGame(winner, reason = 'Fin de la partida.') {
 function recordScore(winner) {
   if (!window.Scores || mode === 'eve') return;
   if (mode === 'pve' && winner && winner !== playerColor) return;
-  const pts = winner ? 1000 + 50 * captured[winner] : 300;
+  const pts = winner ? WIN_POINTS + CAPTURE_POINTS * captured[winner] : DRAW_POINTS;
   const note = mode === 'pve' ? 'vs IA' : '1 vs 1';
-  Scores.showResult('chess', pts, note);
+  window.Scores.showResult('chess', pts, note);
 }
 
-if (window.Scores) Scores.mountButton('chess', 'Ajedrez');
-
-// ============ DIBUJO ============
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  const art = boardImage();
-  if (art) {
-    ctx.drawImage(art, 0, 0, canvas.width, canvas.height);
-  } else {
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const isLight = (r + c) % 2 === 0;
-        ctx.fillStyle = isLight ? C_LIGHT : C_DARK;
-        ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
-      }
-    }
-  }
-
-  const checkedKing = kingInCheck(turn) ? findKing(turn) : null;
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (selected && selected.r === r && selected.c === c) {
-        ctx.fillStyle = C_SELECT;
-        ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
-      }
-      if (
-        lastMove &&
-        ((lastMove.from.r === r && lastMove.from.c === c) ||
-          (lastMove.to.r === r && lastMove.to.c === c))
-      ) {
-        ctx.fillStyle = C_LAST;
-        ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
-      }
-      if (selected) {
-        const piece = board[selected.r][selected.c];
-        const moves = validMoves(piece, selected.r, selected.c);
-        const found = moves.find((m) => m.r === r && m.c === c);
-        if (found) {
-          ctx.fillStyle = found.castle ? C_CASTLE : C_MOVE;
-          ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
-        }
-      }
-      const k = checkedKing;
-      if (k && k.r === r && k.c === c) {
-        ctx.fillStyle = C_CHECK;
-        ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
-      }
-    }
-  }
-
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const cell = board[r][c];
-      if (!cell) continue;
-      const sel = selected && selected.r === r && selected.c === c;
-      drawPiece(c * TILE + TILE / 2, r * TILE + TILE / 2, cell, sel);
-    }
-  }
-}
-
-function drawPiece(x, y, cell, sel) {
-  const image = pieceImage(cell.player, cell.type);
-  if (image) {
-    ctx.drawImage(image, x - TILE / 2, y - TILE / 2, TILE, TILE);
-    return;
-  }
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.shadowColor = 'rgba(0,0,0,0.6)';
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 4;
-
-  const grad = ctx.createRadialGradient(-7, -7, 2, 0, 0, 24);
-  grad.addColorStop(0, cell.player === 'w' ? '#fff' : '#333');
-  grad.addColorStop(1, cell.player === 'w' ? '#ddd' : '#000');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, 0, 24, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = cell.player === 'w' ? '#e8e8e8' : '#444';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  if (sel) {
-    ctx.strokeStyle = 'var(--accent)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, 28, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = cell.player === 'w' ? '#222' : '#e8e8e8';
-  ctx.font = 'bold 22px Courier New';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(UNICODE[cell.player][cell.type], 0, 2);
-
-  ctx.restore();
-}
-
-// ============ EVENTOS ============
-canvas.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  if (gameOver) return;
-  const rect = canvas.getBoundingClientRect();
-  const sx = canvas.width / rect.width;
-  const sy = canvas.height / rect.height;
-  const x = (e.clientX - rect.left) * sx;
-  const y = (e.clientY - rect.top) * sy;
-  const c = Math.floor(x / TILE);
-  const r = Math.floor(y / TILE);
-  selectCell(r, c);
-});
-
-btnRestart.addEventListener('click', () => {
-  overlay.classList.remove('show', 'has-art');
-  overlayArt.hidden = true;
-  overlayArt.removeAttribute('src');
+export function mountLocal(view) {
+  boardView = view;
+  const modeSel = $('game-mode');
+  const colorSel = $('player-color');
+  const levelSel = $('ai-level');
+  const speedSel = $('ai-speed');
+  let active = false;
+  const prepare = () => {
+    active = true;
+    mode = modeSel.value;
+    playerColor = colorSel.value;
+    aiSpeed = Number(speedSel.value) || DEFAULT_AI_SPEED_MS;
+    aiLevel = levelSel.value;
+    boardView.closePromotion();
+    showResult(null);
+    initBoard();
+    boardView.orient(mode === 'pve' ? playerColor : 'w');
+    boardView.onChoose(selectCell);
+    updateTurnUI();
+  };
+  $('btn-start').addEventListener('click', () => {
+    if (started || !active) return;
+    initAudio();
+    started = true;
+    scheduleAI();
+    document.querySelector('#chessboard [tabindex="0"]').focus();
+  });
+  $('btn-restart').addEventListener('click', () => {
+    prepare();
+    $('btn-start').focus();
+  });
+  colorSel.addEventListener('change', prepare);
+  speedSel.addEventListener('change', () => {
+    aiSpeed = Number(speedSel.value) || DEFAULT_AI_SPEED_MS;
+    if (aiThinking) scheduleAI();
+  });
+  levelSel.addEventListener('change', () => {
+    aiLevel = levelSel.value;
+    if (aiThinking) scheduleAI();
+    else if (active) updateTurnUI();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!active || !isAITurn()) return;
+    if (document.hidden) stopAI();
+    else scheduleAI();
+  });
+  window.Scores?.mountButton('chess', 'Ajedrez');
   initBoard();
-  scheduleAI();
-});
-
-modeSel.addEventListener('change', () => {
-  mode = modeSel.value;
-  colorSel.disabled = mode !== 'pve';
-  initBoard();
-  scheduleAI();
-});
-
-speedSel.addEventListener('change', () => {
-  aiSpeed = Number(speedSel.value) || aiSpeed;
-  if (aiThinking) scheduleAI();
-});
-
-levelSel.addEventListener('change', () => {
-  aiLevel = levelSel.value in AI_LEVELS ? levelSel.value : aiLevel;
-  updateTurnUI();
-});
-
-colorSel.addEventListener('change', () => {
-  playerColor = colorSel.value;
-  initBoard();
-  scheduleAI();
-});
-
-function loop() {
-  draw();
-  requestAnimationFrame(loop);
+  return {
+    prepare,
+    preview,
+    pause() {
+      active = false;
+      boardView.closePromotion();
+      initBoard();
+    },
+  };
 }
-
-mode = modeSel.value || mode;
-aiSpeed = Number(speedSel.value) || aiSpeed;
-playerColor = colorSel.value || playerColor;
-aiLevel = levelSel.value in AI_LEVELS ? levelSel.value : aiLevel;
-colorSel.disabled = mode !== 'pve';
-initBoard();
-scheduleAI();
-loop();

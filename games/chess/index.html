@@ -1,451 +1,28 @@
 <!doctype html>
 <html lang="es">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ajedrez | Sorry, My AI Did It Game Studio</title>
-    <style>
-      :root {
-        --bg: #0a0a0c;
-        --bg-card: #14141a;
-        --text: #f5f5f5;
-        --text-muted: #94a3b8;
-        --accent: #00d9ff;
-        --danger: #ff4757;
-        --border: #2a2a35;
-        --radius: 12px;
-      }
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-      }
-      body {
-        background: var(--bg);
-        color: var(--text);
-        font-family: 'Outfit', system-ui, sans-serif;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        height: 100vh;
-        height: 100dvh;
-      }
-      .game-header {
-        position: absolute;
-        top: 12px;
-        left: 0;
-        right: 0;
-        display: flex;
-        justify-content: space-between;
-        padding: 0 24px;
-        z-index: 10;
-        pointer-events: none;
-      }
-      .hud {
-        pointer-events: auto;
-        background: rgba(10, 10, 12, 0.85);
-        backdrop-filter: blur(10px);
-        padding: 10px 22px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        display: flex;
-        gap: 24px;
-        align-items: center;
-      }
-      .hud .player {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-weight: 600;
-        font-size: 0.95rem;
-      }
-      .hud .turn-indicator {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: var(--accent);
-        font-weight: 700;
-        font-family: 'Space Mono', monospace;
-        font-size: 0.8rem;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-      }
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: currentColor;
-        animation: pulse 2s infinite;
-      }
-      @keyframes pulse {
-        0%,
-        100% {
-          opacity: 1;
-        }
-        50% {
-          opacity: 0.4;
-        }
-      }
-      canvas {
-        background: #0f0f13;
-        border: 4px solid var(--border);
-        border-radius: 12px;
-        box-shadow: 0 0 60px rgba(0, 217, 255, 0.1);
-        cursor: crosshair;
-        max-width: 95vw;
-        max-height: 82vh;
-        max-height: 82dvh;
-        display: block;
-        touch-action: none;
-        -webkit-user-select: none;
-        user-select: none;
-        -webkit-tap-highlight-color: transparent;
-      }
-      .controls-hint {
-        position: absolute;
-        bottom: 22px;
-        color: var(--text-muted);
-        font-size: 0.85rem;
-        pointer-events: none;
-      }
-      .overlay {
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(
-          circle at 50% 45%,
-          rgba(30, 30, 42, 0.94),
-          rgba(10, 10, 12, 0.97)
-        );
-        display: none;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        text-align: center;
-        z-index: 20;
-      }
-      .overlay.show {
-        display: flex;
-      }
-      .overlay-art {
-        display: block;
-        width: min(680px, 88vw);
-        max-height: 54vh;
-        max-height: 54dvh;
-        object-fit: contain;
-        margin-bottom: 8px;
-        filter: drop-shadow(0 16px 38px rgba(0, 0, 0, 0.6));
-        animation: result-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-        pointer-events: none;
-      }
-      .overlay-art[hidden] {
-        display: none;
-      }
-      .overlay h2 {
-        font-family: 'Space Mono', monospace;
-        font-size: 2rem;
-        color: var(--accent);
-        margin-bottom: 12px;
-      }
-      .overlay.has-art h2 {
-        font-size: 1.3rem;
-        margin-bottom: 6px;
-      }
-      .overlay p {
-        color: var(--text-muted);
-        margin-bottom: 28px;
-      }
-      .overlay.has-art p {
-        margin-bottom: 18px;
-      }
-      @keyframes result-in {
-        from {
-          opacity: 0;
-          transform: translateY(14px) scale(0.96);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
-      }
-      .online-link {
-        align-self: center;
-        color: var(--accent);
-        font-size: 0.82rem;
-        padding: 6px;
-      }
-      button {
-        background: var(--accent);
-        border: none;
-        color: #0a0a0c;
-        padding: 14px 36px;
-        font-family: 'Space Mono', monospace;
-        font-weight: 700;
-        font-size: 1rem;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: all 0.2s;
-      }
-      button:hover {
-        background: #33e5ff;
-        transform: scale(1.02);
-      }
-      .control-panel {
-        pointer-events: auto;
-        display: flex;
-        gap: 14px;
-        align-items: flex-end;
-        background: rgba(10, 10, 12, 0.85);
-        backdrop-filter: blur(10px);
-        padding: 8px 14px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-      }
-      .control-panel label {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        color: var(--text-muted);
-        font-size: 0.65rem;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        font-family: 'Space Mono', monospace;
-      }
-      .control-panel select {
-        background: #0f0f13;
-        color: var(--text);
-        border: 1px solid var(--border);
-        border-radius: 6px;
-        padding: 6px 8px;
-        font-family: 'Space Mono', monospace;
-        font-size: 0.78rem;
-        outline: none;
-        cursor: pointer;
-      }
-      .control-panel select:focus {
-        border-color: var(--accent);
-      }
-      .control-panel select:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-      }
-      .turn-badge {
-        position: absolute;
-        top: 72px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: rgba(0, 217, 255, 0.1);
-        border: 1px solid var(--accent);
-        color: var(--accent);
-        padding: 6px 16px;
-        border-radius: 20px;
-        font-family: 'Space Mono', monospace;
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        pointer-events: none;
-      }
-      .board-area {
-        display: contents;
-      }
-      @media (max-width: 1080px), (max-height: 680px) {
-        body {
-          display: grid;
-          grid-template-rows: auto minmax(0, 1fr);
-          gap: 8px;
-          padding: 8px 8px 42px;
-        }
-        .game-header {
-          position: static;
-          padding: 0;
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 6px;
-        }
-        .control-panel {
-          flex-wrap: wrap;
-          justify-content: center;
-        }
-        .board-area {
-          container-type: size;
-          display: grid;
-          place-items: center;
-          align-self: stretch;
-        }
-        .board-area canvas {
-          width: min(560px, 100cqw, 100cqh);
-          height: auto;
-          aspect-ratio: 1;
-          max-width: none;
-          max-height: none;
-        }
-        .turn-badge,
-        .controls-hint {
-          display: none;
-        }
-      }
-      @media (max-width: 640px), (max-height: 520px) {
-        .game-header {
-          flex-direction: column;
-          align-items: center;
-        }
-        .hud {
-          gap: 12px;
-          padding: 7px 12px;
-          flex-wrap: wrap;
-          justify-content: center;
-        }
-        .hud .player {
-          gap: 6px;
-          font-size: 0.8rem;
-        }
-        .hud .turn-indicator {
-          gap: 6px;
-          font-size: 0.68rem;
-        }
-        .control-panel {
-          gap: 8px;
-          padding: 6px 10px;
-          flex-wrap: wrap;
-          justify-content: center;
-        }
-        .control-panel label {
-          font-size: 0.55rem;
-          gap: 3px;
-        }
-        .control-panel select {
-          font-size: 16px;
-          padding: 4px 6px;
-        }
-        .overlay-art {
-          width: min(520px, 94vw);
-          max-height: 42vh;
-          max-height: 42dvh;
-        }
-        .overlay h2 {
-          font-size: 1.5rem;
-        }
-        .overlay.has-art h2 {
-          font-size: 1.1rem;
-        }
-        .overlay p {
-          margin-bottom: 20px;
-          padding: 0 20px;
-          text-align: center;
-        }
-        .overlay.has-art p {
-          margin-bottom: 14px;
-        }
-        button {
-          padding: 12px 28px;
-        }
-      }
-      @media (max-height: 560px) {
-        .overlay {
-          justify-content: flex-start;
-          overflow-y: auto;
-          padding: 10px 12px 14px;
-        }
-        .overlay-art {
-          max-height: 30vh;
-          max-height: 30dvh;
-        }
-        .overlay h2 {
-          font-size: 1.15rem;
-        }
-        .overlay.has-art h2 {
-          font-size: 1rem;
-          margin-bottom: 2px;
-        }
-        .overlay p,
-        .overlay.has-art p {
-          margin-bottom: 8px;
-        }
-        .overlay button {
-          padding: 10px 24px;
-        }
-      }
-      @media (max-height: 520px) and (min-width: 560px) {
-        .game-header {
-          flex-direction: row;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 10px;
-        }
-        .hud {
-          flex-wrap: nowrap;
-        }
-        .control-panel {
-          display: grid;
-          grid-template-columns: repeat(4, auto);
-          gap: 4px 10px;
-          padding: 6px 12px;
-        }
-        .control-panel label {
-          font-size: 0.5rem;
-          gap: 2px;
-        }
-        .control-panel select {
-          padding: 3px 6px;
-          font-size: 0.72rem;
-        }
-        .online-link {
-          align-self: end;
-          padding: 0 2px;
-          font-size: 0.7rem;
-        }
-      }
-    </style>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ajedrez</title>
+    <link rel="stylesheet" href="online.css" />
+    <link rel="stylesheet" href="../online/room-chat.css" />
     <link rel="stylesheet" href="../ui.css" />
   </head>
   <body>
-    <div class="game-header">
-      <div class="hud">
-        <div class="player">Blancas <span id="cap-w">0</span></div>
-        <div class="turn-indicator">
-          <div class="dot"></div>
-          <span id="turn-text">Turno: Blancas</span>
-        </div>
-        <div class="player">Negras <span id="cap-b">0</span></div>
-      </div>
-      <div class="control-panel">
-        <label
-          >Modo
+    <main>
+      <header>
+        <h1>Ajedrez</h1>
+      </header>
+      <div class="actions settings">
+        <label>Modo
           <select id="game-mode">
             <option value="pvp">1 vs 1 local</option>
             <option value="pve" selected>1 vs IA</option>
             <option value="eve">IA vs IA</option>
+            <option value="online">1 vs 1 por enlace</option>
           </select>
         </label>
-        <label
-          >Nivel IA
-          <select id="ai-level">
-            <option value="novice">Novato</option>
-            <option value="intermediate">Intermedio</option>
-            <option value="advanced" selected>Avanzado</option>
-            <option value="pro">Profesional</option>
-          </select>
-        </label>
-        <label
-          >Velocidad
-          <select id="ai-speed">
-            <option value="1400">Lenta</option>
-            <option value="800" selected>Normal</option>
-            <option value="350">Rápida</option>
-          </select>
-        </label>
-        <label
-          >Tu color
-          <select id="player-color">
-            <option value="w" selected>Blancas</option>
-            <option value="b">Negras</option>
-          </select>
-        </label>
-        <label for="piece-style"
-          >Estilo de piezas
+        <label>Estilo de piezas
           <select id="piece-style">
             <option value="clasico">Clásico</option>
             <option value="cielo-e-infierno">Cielo e infierno</option>
@@ -453,38 +30,84 @@
             <option value="dota-2">Dota 2</option>
           </select>
         </label>
-        <label for="board-style"
-          >Estilo de tablero
-          <select id="board-style">
-            <option value="clasico">Clásico</option>
-            <option value="elfos">Bosque élfico</option>
-            <option value="orcos">Fortaleza orca</option>
-            <option value="infierno">Infierno de lava</option>
+        <div class="actions" id="ai-settings" hidden>
+          <label>Nivel IA
+            <select id="ai-level">
+              <option value="novice">Novato</option>
+              <option value="intermediate">Intermedio</option>
+              <option value="advanced" selected>Avanzado</option>
+              <option value="pro">Profesional</option>
+            </select>
+          </label>
+          <label>Velocidad
+            <select id="ai-speed">
+              <option value="1400">Lenta</option>
+              <option value="800" selected>Normal</option>
+              <option value="350">Rápida</option>
+            </select>
+          </label>
+          <label id="color-setting">Tu color
+            <select id="player-color">
+              <option value="w" selected>Blancas</option>
+              <option value="b">Negras</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <p id="online-status" role="status"></p>
+      <p id="online-error" role="alert" hidden></p>
+      <div id="chess-result" hidden>
+        <img id="result-art" class="result-art" alt="" hidden />
+      </div>
+      <div class="actions" id="local-controls" hidden>
+        <button id="btn-start" type="button">Empezar partida</button>
+        <button id="btn-restart" type="button" hidden>Preparar otra partida</button>
+        <span>Capturas: Blancas <b id="cap-w">0</b> · Negras <b id="cap-b">0</b></span>
+      </div>
+      <section id="lobby" class="actions" aria-label="Sala de ajedrez" hidden>
+        <label id="time-control-label">Ritmo
+          <select id="time-control">
+            <option value="">Sin reloj</option>
+            <option value="3+2">3+2</option>
+            <option value="5+0">5+0</option>
+            <option value="10+5">10+5</option>
           </select>
         </label>
-        <a class="online-link" href="online.html" target="_top">1 vs 1 por enlace</a>
+        <button id="enter" type="button" disabled>Crear sala privada</button>
+      </section>
+      <section id="invitation" aria-label="Invitación" hidden>
+        <label for="invite-link">Enlace para tu rival</label>
+        <div class="actions">
+          <input id="invite-link" type="url" readonly />
+          <button id="copy" type="button">Copiar enlace</button>
+        </div>
+      </section>
+      <div id="play-area">
+        <div id="board-panel">
+          <div class="actions" id="chess-clock" role="group" aria-label="Reloj de la partida" hidden>
+            <div id="clock-preset"></div>
+            <span id="clock-w">Blancas <b role="timer">0:00</b></span>
+            <span id="clock-b">Negras <b role="timer">0:00</b></span>
+            <button id="mute-clock" type="button" aria-pressed="false">Silenciar tic</button>
+          </div>
+          <p id="board-help">Elige una pieza y su destino. Con el teclado, usa las flechas y pulsa Intro o Espacio.</p>
+          <div id="chessboard" role="group" aria-label="Tablero de ajedrez" aria-describedby="board-help"></div>
+          <div class="actions below" id="online-controls" hidden>
+            <button id="resign" type="button">Rendirse</button>
+            <a id="fresh" href="index.html?modo=online" hidden>Crear otra sala</a>
+            <a href="index.html">Volver a modos</a>
+          </div>
+        </div>
+        <section id="chess-chat" class="room-chat" aria-label="Chat de la partida" hidden></section>
       </div>
-    </div>
-
-    <div class="turn-badge" id="turn-badge">BLANCAS JUGAN</div>
-
-    <div class="board-area">
-      <canvas id="board" width="560" height="560"></canvas>
-    </div>
-
-    <div class="controls-hint">
-      Clic en una pieza y luego en el destino. Elige modo, color y velocidad de la IA arriba.
-    </div>
-
-    <div id="overlay" class="overlay">
-      <img id="overlay-art" class="overlay-art" alt="" hidden />
-      <h2 id="overlay-title">Fin de la partida</h2>
-      <p id="overlay-msg">¡Ganan las blancas!</p>
-      <button id="btn-restart">Jugar de nuevo</button>
-    </div>
-
+      <dialog id="promotion" aria-labelledby="promotion-title">
+        <h2 id="promotion-title">Coronar peón</h2>
+        <div id="promotion-options" class="actions"></div>
+        <button id="cancel-promotion" type="button">Cancelar</button>
+      </dialog>
+    </main>
     <script src="../ui.js"></script>
     <script src="../scores.js"></script>
-    <script type="module" src="game.js"></script>
+    <script src="index.js" type="module"></script>
   </body>
 </html>

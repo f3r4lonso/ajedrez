@@ -1,67 +1,57 @@
 import { mountRoomChat } from '../online/room-chat.js';
-import { mountBoardArt } from './board-art.js';
-import { mountPieceArt } from './piece-art.js';
+import { colorNames, fenPieces, say, showResult } from './board.js';
+import { isNewSnapshot, formatTime, remainingMs, tickSecond } from './clock.js';
+import { initAudio, playSound } from './game.js';
 
-(() => {
-  const $ = (id) => document.getElementById(id);
-  const status = $('online-status'),
-    error = $('online-error'),
-    enter = $('enter');
-  const initialId = new URLSearchParams(location.search).get('sala');
-  const names = { w: 'Blancas', b: 'Negras' };
-  const pieces = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-  const pieceNames = { k: 'rey', q: 'dama', r: 'torre', b: 'alfil', n: 'caballo', p: 'peón' };
-  const pieceImage = mountPieceArt($('piece-style'), draw);
-  const boardArt = mountBoardArt($('board-style'), applyBoardArt);
-  const resultArt = $('online-result');
-  const RESULT_ART = {
-    victory: new URL('./assets/results/victory.webp', import.meta.url).href,
-    defeat: new URL('./assets/results/defeat.webp', import.meta.url).href,
-  };
-  for (const source of Object.values(RESULT_ART)) {
-    const image = new Image();
-    image.src = source;
+const $ = (id) => document.getElementById(id);
+const roomPath = (id) => `/api/chess/rooms/${id}`;
+const key = (id) => `sma_chess_room_${id}`;
+const MUTE_KEY = 'sma_chess_clock_muted';
+const POLL_MS = 900;
+const RETRY_MS = 2300;
+const REQUEST_TIMEOUT_MS = 6000;
+
+function stored(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
   }
-  let room,
-    player,
-    selected,
-    busy = false,
-    offline = false,
-    polling = false,
-    storageFailed = false;
-  const buttons = new Map(),
-    files = [...'abcdefgh'],
-    ranks = [...'87654321'];
-  const key = (id) => `sma_chess_room_${id}`;
-  const storage = {
-    get(id) {
-      try {
-        return localStorage.getItem(key(id));
-      } catch {
-        return null;
-      }
-    },
-    set(id, token) {
-      try {
-        localStorage.setItem(key(id), token);
-      } catch {
-        storageFailed = true;
-      }
-    },
-  };
-  const roomPath = (id) => `/api/chess/rooms/${id}`;
-  const say = (text) => {
-    if (status.textContent !== text) status.textContent = text;
-  };
+}
+
+function connectionError(error) {
+  return error.status ? error.message : 'No se pudo conectar al servidor.';
+}
+
+export function mountOnline(board, mode, initialId) {
+  const enter = $('enter');
+  const clockEl = $('chess-clock');
+  const preset = $('clock-preset');
+  const mute = $('mute-clock');
+  const clockLabels = { w: $('clock-w'), b: $('clock-b') };
+  const clockValues = { w: clockLabels.w.querySelector('b'), b: clockLabels.b.querySelector('b') };
+  const events = new AbortController();
+  const listen = (target, name, fn) => target.addEventListener(name, fn, { signal: events.signal });
+  let room;
+  let player;
+  let pieces;
+  let selected;
+  let busy = false;
+  let offline = false;
+  let polling = false;
+  let timer;
+  let frame;
+  let receivedAt;
+  let requestNumber = 0;
+  let lastSuccess = 0;
+  let lastTick = Infinity;
+  let chatCleanup;
+  let muted = stored(MUTE_KEY) === '1';
+
   function showError(text = '') {
+    const error = $('online-error');
     error.textContent = text;
     error.hidden = !text;
-  }
-
-  function applyBoardArt() {
-    const image = boardArt();
-    const value = image ? `url("${image.src}")` : '';
-    for (const { button } of buttons.values()) button.style.backgroundImage = value;
   }
 
   async function api(path, method = 'GET', data = {}, credential = player) {
@@ -71,147 +61,165 @@ import { mountPieceArt } from './piece-art.js';
       method,
       headers,
       body: method === 'POST' ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.any([events.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
       cache: 'no-store',
     });
     const json = await response.json().catch(() => null);
     if (!response.ok || !json) {
-      const e = new Error(json?.error || 'No se encontró el servidor de Ajedrez online.');
-      e.status = response.status;
-      throw e;
+      const error = new Error(json?.error || 'No se encontró el servidor de Ajedrez online.');
+      error.status = response.status;
+      throw error;
     }
     return json;
   }
 
-  function accept(data) {
-    if (room && data.room.version < room.version) return;
-    if (!room || data.room.version !== room.version) {
-      room = data.room;
-      selected = null;
-    }
-    offline = false;
-    draw();
+  function displayMute() {
+    mute.setAttribute('aria-pressed', String(muted));
   }
 
-  function start(data, credential) {
-    player = data.token || credential;
-    if (player) storage.set(data.room.id, player);
-    const invite = new URL('online.html', location.href);
-    invite.searchParams.set('sala', data.room.id);
-    history.replaceState(null, '', invite);
-    $('invite-link').value = invite.href;
-    const white = data.room.color === 'w';
-    const orderedRanks = white ? ranks : [...ranks].reverse();
-    const orderedFiles = white ? files : [...files].reverse();
-    for (const [r, rank] of orderedRanks.entries()) {
-      for (const [c, file] of orderedFiles.entries()) {
-        const square = file + rank,
-          button = document.createElement('button');
-        button.type = 'button';
-        button.className = `square${(r + c) % 2 ? ' dark' : ''}`;
-        button.style.backgroundPosition = `${(files.indexOf(file) / 7) * 100}% ${(ranks.indexOf(rank) / 7) * 100}%`;
-        button.onclick = () => choose(square);
-        const piece = document.createElement('span');
-        piece.setAttribute('aria-hidden', 'true');
-        const artwork = document.createElement('img');
-        artwork.alt = '';
-        artwork.draggable = false;
-        artwork.hidden = true;
-        const coordinate = document.createElement('small');
-        coordinate.textContent = square;
-        coordinate.setAttribute('aria-hidden', 'true');
-        button.append(piece, artwork, coordinate);
-        $('chessboard').append(button);
-        buttons.set(square, { button, piece, artwork });
+  function drawClock(now = performance.now()) {
+    const clock = room?.clock;
+    clockEl.hidden = !clock;
+    if (!clock) return;
+    if (preset.textContent !== clock.preset) preset.textContent = clock.preset;
+    for (const color of ['w', 'b']) {
+      const ms = remainingMs(clock, color, room.result || !room.ready ? 0 : now - receivedAt);
+      const active = color === clock.activeColor && !room.result && room.ready;
+      const second = active ? tickSecond(ms) : null;
+      clockLabels[color].classList.toggle('active', active);
+      clockLabels[color].classList.toggle('urgent', second !== null);
+      const display = formatTime(ms);
+      if (clockValues[color].textContent !== display) clockValues[color].textContent = display;
+      if (color === room.color && second !== null && second < lastTick && !busy && !offline && !document.hidden) {
+        lastTick = second;
+        if (!muted) playSound('tick');
       }
     }
-    $('lobby').hidden = true;
-    $('online-game').hidden = false;
-    applyBoardArt();
-    accept(data);
-    mountRoomChat($('chess-chat'), { request: api, game: 'chess', room: room.id });
-    setTimeout(sync, 900);
   }
 
-  const current = new Map();
+  function clockFrame(now) {
+    frame = undefined;
+    drawClock(now);
+    scheduleClock();
+  }
+
+  function scheduleClock() {
+    if (frame === undefined && room?.clock?.activeColor && room.ready && !room.result && !document.hidden)
+      frame = requestAnimationFrame(clockFrame);
+  }
+
+  function playable() {
+    return room?.ready && !room.result && !busy && !offline && room.color === room.turn;
+  }
+
   function draw() {
     if (!room) return;
-    current.clear();
-    room.fen
-      .split(' ')[0]
-      .split('/')
-      .forEach((row, i) => {
-        let column = 0;
-        for (const code of row) {
-          if (/\d/.test(code)) column += Number(code);
-          else
-            current.set(files[column++] + ranks[i], {
-              color: code === code.toUpperCase() ? 'w' : 'b',
-              type: code.toLowerCase(),
-            });
-        }
-      });
-    const playable = room.ready && !room.result && !busy && !offline && room.color === room.turn;
-    for (const [square, { button, piece, artwork }] of buttons) {
-      const p = current.get(square);
-      const image = p && pieceImage(p.color, p.type);
-      if (image && artwork.src !== image.src) artwork.src = image.src;
-      if (!image && artwork.hasAttribute('src')) artwork.removeAttribute('src');
-      artwork.hidden = !image;
-      piece.textContent = p && !image ? pieces[p.type] : '';
-      piece.className = p?.color === 'w' ? 'piece-white' : '';
-      button.classList.toggle('last', square === room.last?.from || square === room.last?.to);
-      button.classList.toggle('selected', square === selected);
-      button.setAttribute(
-        'aria-label',
-        p ? `${square}: ${pieceNames[p.type]} (${names[p.color]})` : `${square}: vacía`,
-      );
-      button.setAttribute(
-        'aria-disabled',
-        String(!playable || (!selected && p?.color !== room.color)),
-      );
-    }
+    const moves = playable() ? room.legalMoves ?? [] : [];
+    board.render({
+      pieces,
+      selected,
+      playable: playable(),
+      moves,
+      turn: room.turn,
+      last: room.last,
+      checked: /[+#]$/.test(room.last?.san ?? '') ?
+        [...pieces].find(([, p]) => p.type === 'k' && p.color === room.turn)?.[0] : undefined,
+    });
     $('invitation').hidden = room.ready;
     $('resign').disabled = !room.ready || !!room.result || busy || offline;
     $('fresh').hidden = !room.result;
     if (room.result) {
-      if (room.result.winner) {
-        const won = room.result.winner === room.color;
-        const source = won ? RESULT_ART.victory : RESULT_ART.defeat;
-        if (resultArt.src !== source) resultArt.src = source;
-        resultArt.alt = won ? 'Victoria' : 'Derrota';
-        resultArt.hidden = false;
-      } else {
-        resultArt.hidden = true;
-        resultArt.removeAttribute('src');
-      }
-      say(
-        `${room.result.winner ? `Ganan ${names[room.result.winner].toLowerCase()}` : 'Tablas'}: ${room.result.reason}.`,
-      );
+      const { winner, reason } = room.result;
+      showResult(winner ? (winner === room.color ? 'victory' : 'defeat') : null);
+      say(`${winner ? `Ganan ${colorNames[winner].toLowerCase()}` : 'Tablas'}: ${reason}.`);
+    } else if (offline) {
+      say('Se perdió la conexión. Intentando recuperar la partida…');
+    } else if (!room.ready) {
+      say('Eres Blancas. Comparte el enlace; la partida empieza cuando entre tu rival.');
     } else {
-      resultArt.hidden = true;
-      resultArt.removeAttribute('src');
-      if (offline) say('Se perdió la conexión. Intentando recuperar la partida…');
-      else if (!room.ready)
-        say('Eres Blancas. Comparte el enlace; la partida empieza cuando entre tu rival.');
-      else
-        say(
-          `Eres ${names[room.color]}. ${room.turn === room.color ? 'Es tu turno.' : `Turno de ${names[room.turn]}.`}${room.last ? ` Última jugada: ${room.last.san}.` : ''}`,
-        );
+      const turnText = room.turn === room.color ? 'Es tu turno.' : `Turno de ${colorNames[room.turn]}.`;
+      say(`Eres ${colorNames[room.color]}. ${turnText}${room.last ? ` Última jugada: ${room.last.san}.` : ''}`);
     }
   }
 
+  function moveSound(san) {
+    if (san.startsWith('O-O')) return 'castle';
+    if (san.includes('=')) return 'promote';
+    return san.includes('x') ? 'capture' : 'move';
+  }
+
+  function accept({ room: next }, sequence) {
+    const now = performance.now();
+    if (events.signal.aborted || !isNewSnapshot(room, next)) return;
+    lastSuccess = Math.max(lastSuccess, sequence);
+    const previous = room;
+    const changed = !previous || next.version !== previous.version;
+    const reconnecting = offline;
+    // Un sello idéntico no rejuvenece la estimación si dos respuestas se cruzan.
+    if (changed || next.clock?.asOfMs !== previous?.clock?.asOfMs) receivedAt = now;
+    room = next;
+    offline = false;
+    if (changed) {
+      selected = null;
+      lastTick = Infinity;
+      board.closePromotion();
+      pieces = fenPieces(room.fen);
+      if (previous && room.fen !== previous.fen && room.last) playSound(moveSound(room.last.san));
+      if (previous && room.result && !previous.result) playSound('gameover');
+    }
+    if (changed || reconnecting) draw();
+    drawClock(now);
+    scheduleClock();
+  }
+
+  function start(data, credential, sequence) {
+    if (events.signal.aborted) return;
+    player = data.token || credential;
+    if (player) {
+      try {
+        localStorage.setItem(key(data.room.id), player);
+      } catch {
+        showError('Tu navegador no permite guardar el asiento. Mantén esta pestaña abierta.');
+      }
+    }
+    const invite = new URL('index.html', location.href);
+    invite.searchParams.set('sala', data.room.id);
+    history.replaceState(null, '', invite);
+    $('invite-link').value = invite.href;
+    $('lobby').hidden = true;
+    $('online-controls').hidden = false;
+    $('chess-chat').hidden = false;
+    mode.disabled = true;
+    board.orient(data.room.color);
+    board.onChoose(choose);
+    accept(data, sequence);
+    chatCleanup = mountRoomChat($('chess-chat'), { request: api, game: 'chess', room: room.id });
+    if (!room.ready) $('copy').focus();
+    else document.querySelector('#chessboard [tabindex="0"]').focus();
+    scheduleSync();
+  }
+
+  function scheduleSync() {
+    clearTimeout(timer);
+    if (!room?.result && !events.signal.aborted && !document.hidden)
+      timer = setTimeout(sync, offline ? RETRY_MS : POLL_MS);
+  }
+
   async function sync() {
-    if (!room || room.result || polling) return;
+    if (!room || room.result || polling || events.signal.aborted || document.hidden) return;
     polling = true;
+    const sequence = ++requestNumber;
     try {
-      accept(await api(roomPath(room.id)));
+      accept(await api(roomPath(room.id)), sequence);
     } catch {
-      offline = true;
-      draw();
+      if (!events.signal.aborted && sequence > lastSuccess) {
+        offline = true;
+        board.closePromotion();
+        draw();
+      }
     } finally {
       polling = false;
-      if (!room.result) setTimeout(sync, offline ? 2300 : 900);
+      scheduleSync();
     }
   }
 
@@ -219,53 +227,48 @@ import { mountPieceArt } from './piece-art.js';
     busy = true;
     showError();
     draw();
+    const sequence = ++requestNumber;
     try {
-      accept(await api(`${roomPath(room.id)}/${path}`, 'POST', { ...data, version: room.version }));
-    } catch (e) {
-      showError(
-        e.status
-          ? e.message
-          : 'No se pudo confirmar la acción. Comprueba el tablero antes de repetirla.',
-      );
-      if (!e.status) offline = true;
+      accept(await api(`${roomPath(room.id)}/${path}`, 'POST', { ...data, version: room.version }), sequence);
+    } catch (error) {
+      if (events.signal.aborted) return;
+      showError(error.status ? error.message :
+        'No se pudo confirmar la acción. Comprueba el tablero antes de repetirla.');
+      if (!error.status && sequence > lastSuccess) offline = true;
+      void sync();
     } finally {
       busy = false;
-      draw();
+      if (!events.signal.aborted) draw();
     }
   }
 
   function choose(square) {
-    if (busy || offline || !room.ready || room.result || room.turn !== room.color) return;
-    if (square === selected) {
-      selected = null;
-      draw();
+    if (!playable()) return;
+    initAudio();
+    const choices = (room.legalMoves ?? []).filter(({ from, to }) => from === selected && to === square);
+    if (choices.length) {
+      const from = selected;
+      const version = room.version;
+      const commit = (promotion) => {
+        if (playable() && room.version === version) void action('moves', { from, to: square, promotion });
+      };
+      if (choices.some(({ promotion }) => promotion)) {
+        const available = ['q', 'r', 'b', 'n'].filter((type) =>
+          choices.some(({ promotion }) => promotion === type));
+        board.promote(room.color, square, available, commit);
+      } else commit();
       return;
     }
-    if (current.get(square)?.color === room.color) {
-      selected = square;
-      showError();
-      draw();
-      return;
-    }
-    if (!selected) return;
-    const promotion =
-      current.get(selected)?.type === 'p' && square[1] === (room.color === 'w' ? '8' : '1')
-        ? $('promotion').value
-        : undefined;
-    action('moves', { from: selected, to: square, promotion });
+    selected = square !== selected && pieces.get(square)?.color === room.color ? square : null;
+    showError();
+    draw();
   }
 
-  $('resign').onclick = () => {
-    if (
-      !busy &&
-      !offline &&
-      room?.ready &&
-      !room.result &&
-      window.confirm('¿Quieres rendirte y finalizar la partida?')
-    )
-      action('resign', {});
-  };
-  $('copy').onclick = async () => {
+  listen($('resign'), 'click', () => {
+    if (!busy && !offline && room?.ready && !room.result && window.confirm('¿Quieres rendirte y finalizar la partida?'))
+      void action('resign', {});
+  });
+  listen($('copy'), 'click', async () => {
     const link = $('invite-link');
     try {
       await navigator.clipboard.writeText(link.value);
@@ -275,51 +278,100 @@ import { mountPieceArt } from './piece-art.js';
       link.select();
       showError('Copia el enlace seleccionado y envíaselo a tu rival.');
     }
-  };
-  enter.onclick = async () => {
+  });
+  listen(mute, 'click', () => {
+    initAudio();
+    muted = !muted;
+    displayMute();
+    try {
+      localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    } catch {
+      // La preferencia se mantiene en esta pestaña.
+    }
+  });
+  listen(document, 'visibilitychange', () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    frame = undefined;
+    if (!document.hidden && room) {
+      void sync();
+      scheduleClock();
+    }
+  });
+
+  listen(enter, 'click', async () => {
+    initAudio();
     enter.disabled = true;
+    mode.disabled = true;
     showError();
     try {
+      const timeControl = $('time-control').value;
+      const sequence = ++requestNumber;
       const data = initialId
         ? await api(`${roomPath(initialId)}/join`, 'POST')
-        : await api('/api/chess/rooms', 'POST');
-      start(data);
-      if (storageFailed)
-        showError('Tu navegador no permite guardar el asiento. Mantén esta pestaña abierta.');
-    } catch (e) {
-      showError(e.message === 'Failed to fetch' ? 'No se pudo conectar al servidor.' : e.message);
+        : await api('/api/chess/rooms', 'POST', timeControl ? { timeControl } : {});
+      start(data, undefined, sequence);
+    } catch (error) {
+      showError(connectionError(error));
       enter.disabled = false;
+      mode.disabled = false;
     }
-  };
+  });
 
   async function init() {
+    board.onChoose(() => {});
+    $('lobby').hidden = false;
+    $('copy').textContent = 'Copiar enlace';
+    $('time-control-label').hidden = initialId !== null;
+    enter.textContent = initialId ? 'Entrar a la partida' : 'Crear sala privada';
+    enter.disabled = true;
     if (initialId !== null && !/^[\w-]{16}$/.test(initialId)) {
       say('El enlace de invitación no es válido.');
       return;
     }
-    enter.textContent = initialId ? 'Entrar a la partida' : 'Crear sala privada';
-    const credential = initialId && storage.get(initialId);
+    const credential = initialId && stored(key(initialId));
     if (credential) {
+      say('Recuperando tu asiento…');
+      mode.disabled = true;
       try {
-        start(await api(roomPath(initialId), 'GET', {}, credential), credential);
+        const sequence = ++requestNumber;
+        start(await api(roomPath(initialId), 'GET', {}, credential), credential, sequence);
         return;
-      } catch (e) {
-        if (e.status !== 401) {
+      } catch (error) {
+        mode.disabled = false;
+        if (error.status !== 401) {
           say('No se pudo recuperar el asiento.');
-          showError(e.message);
-          enter.textContent = 'Reintentar';
-          enter.onclick = () => location.reload();
-          enter.disabled = false;
+          showError(connectionError(error));
+          enter.hidden = true;
+          const retry = document.createElement('a');
+          retry.href = location.href;
+          retry.textContent = 'Reintentar';
+          $('lobby').append(retry);
+          events.signal.addEventListener('abort', () => {
+            retry.remove();
+            enter.hidden = false;
+          }, { once: true });
           return;
         }
       }
     }
-    say(
-      initialId
-        ? 'Te invitaron a jugar. Entra para ocupar el asiento de Negras.'
-        : 'Crea una sala y envía el enlace a tu rival.',
-    );
+    say(initialId ? 'Te invitaron a jugar. Entra para ocupar el asiento de Negras.' :
+      'Crea una sala y envía el enlace a tu rival.');
     enter.disabled = false;
   }
-  init();
-})();
+
+  displayMute();
+  void init();
+  return {
+    dispose() {
+      events.abort();
+      chatCleanup?.();
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      board.closePromotion();
+      showError();
+      for (const element of [$('lobby'), $('invitation'), $('online-controls'), $('chess-chat'), clockEl])
+        element.hidden = true;
+    },
+  };
+}

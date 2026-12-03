@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { makeChessServer } from './chess.mjs';
 
@@ -47,5 +50,49 @@ test('el reloj empieza al unirse el rival, añade incremento y termina al vencer
     assert.equal(final.room.last.to, 'e4');
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('la reconexión conserva el reloj tras reiniciar el servidor', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'ajedrez-reloj-'));
+  let time = 10_000;
+  let server;
+  let base;
+  async function open() {
+    server = await makeChessServer({ dbPath: join(folder, 'chess.sqlite'), now: () => time });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    base = `http://127.0.0.1:${server.address().port}/api/chess/rooms`;
+  }
+  async function close() {
+    if (!server) return;
+    await new Promise((resolve) => server.close(resolve));
+    server = null;
+  }
+  const post = (path, data) =>
+    fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  try {
+    await open();
+    const white = await (await post('', { timeControl: '5+0' })).json();
+    const path = `/${white.room.id}`;
+    assert.equal((await post(`${path}/join`, {})).status, 200);
+    await close();
+    time += 12_345;
+    await open();
+    const response = await fetch(`${base}${path}`, {
+      headers: { Authorization: `Bearer ${white.token}` },
+    });
+    assert.equal(response.status, 200);
+    const { room } = await response.json();
+    assert.equal(room.clock.whiteMs, 287_655);
+    assert.equal(room.clock.blackMs, 300_000);
+    assert.equal(room.clock.activeColor, 'w');
+  } finally {
+    await close();
+    await rm(folder, { recursive: true, force: true });
   }
 });

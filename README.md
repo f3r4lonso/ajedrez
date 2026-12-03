@@ -1,8 +1,8 @@
 # Ajedrez
 
 Minijuego de ajedrez independiente. Incluye modos locales, IA con Stockfish,
-partidas privadas por enlace, chat, cuatro estilos de piezas y cuatro estilos
-de tablero.
+partidas privadas por enlace, chat y cuatro estilos de piezas sobre el mismo
+tablero verde. Clásico pixel art es el estilo inicial.
 
 ## Ejecutarlo
 
@@ -14,9 +14,26 @@ npm test
 npm start
 ```
 
-Abre <http://localhost:8080/>. Para invitar a un rival, abre **1 vs 1 por
-enlace**, crea una sala y comparte el enlace. Para probar en un solo equipo,
-usa dos perfiles de navegador o una ventana privada para el segundo jugador.
+Abre <http://localhost:8080/>. Para jugar en el mismo dispositivo o contra la
+IA, configura el modo y pulsa **Empezar partida**.
+
+Para invitar a un rival, elige **1 vs 1 por enlace**, selecciona el ritmo,
+crea una sala y comparte el enlace. La partida empieza al unirse el rival.
+Puedes elegir **Sin reloj**, **3+2**, **5+0** o **10+5** (minutos por jugador
+y segundos añadidos por jugada legal). El reloj sigue corriendo al
+desconectarse. El tic de los últimos diez segundos del turno propio se
+puede silenciar. La adjudicación por tiempo contempla casos básicos de
+tablas por mate imposible; no evalúa todas las posiciones según FIDE.
+
+Para probar el modo online en un solo equipo, usa dos perfiles de
+navegador o una ventana privada para el segundo jugador.
+
+## Pruebas de navegador
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
 
 ## Alojamiento
 
