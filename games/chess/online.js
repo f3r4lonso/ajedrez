@@ -57,20 +57,35 @@ export function mountOnline(board, mode, initialId) {
   async function api(path, method = 'GET', data = {}, credential = player) {
     const headers = credential ? { Authorization: `Bearer ${credential}` } : {};
     if (method === 'POST') headers['Content-Type'] = 'application/json';
-    const response = await fetch(path, {
-      method,
-      headers,
-      body: method === 'POST' ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.any([events.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
-      cache: 'no-store',
-    });
-    const json = await response.json().catch(() => null);
-    if (!response.ok || !json) {
-      const error = new Error(json?.error || 'No se encontró el servidor de Ajedrez online.');
-      error.status = response.status;
-      throw error;
+    // Safari iOS anterior a 17.4 no combina señales con AbortSignal.any.
+    const request = new AbortController();
+    const abort = () => request.abort();
+    if (events.signal.aborted) abort();
+    else events.signal.addEventListener('abort', abort, { once: true });
+    const timeout = setTimeout(abort, REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetch(path, {
+        method,
+        headers,
+        body: method === 'POST' ? JSON.stringify(data) : undefined,
+        signal: request.signal,
+        cache: 'no-store',
+      });
+      const json = await response.json().catch((error) => {
+        if (request.signal.aborted) throw error;
+        return null;
+      });
+      if (!response.ok || !json) {
+        const error = new Error(json?.error || 'No se encontró el servidor de Ajedrez online.');
+        error.status = response.status;
+        error.body = json;
+        throw error;
+      }
+      return json;
+    } finally {
+      clearTimeout(timeout);
+      events.signal.removeEventListener('abort', abort);
     }
-    return json;
   }
 
   function displayMute() {
@@ -212,7 +227,7 @@ export function mountOnline(board, mode, initialId) {
     try {
       accept(await api(roomPath(room.id)), sequence);
     } catch {
-      if (!events.signal.aborted && sequence > lastSuccess) {
+      if (!events.signal.aborted && !room.result && sequence > lastSuccess) {
         offline = true;
         board.closePromotion();
         draw();
@@ -232,6 +247,10 @@ export function mountOnline(board, mode, initialId) {
       accept(await api(`${roomPath(room.id)}/${path}`, 'POST', { ...data, version: room.version }), sequence);
     } catch (error) {
       if (events.signal.aborted) return;
+      if (error.status === 409 && error.body?.code === 'TIMEOUT' && error.body.room) {
+        accept(error.body, sequence);
+        return;
+      }
       showError(error.status ? error.message :
         'No se pudo confirmar la acción. Comprueba el tablero antes de repetirla.');
       if (!error.status && sequence > lastSuccess) offline = true;

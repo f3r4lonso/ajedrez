@@ -1167,7 +1167,9 @@ function recordScore(winner) {
   if (mode === 'pve' && winner && winner !== playerColor) return;
   const pts = winner ? WIN_POINTS + CAPTURE_POINTS * captured[winner] : DRAW_POINTS;
   const note = mode === 'pve' ? 'vs IA' : '1 vs 1';
-  window.Scores.showResult('chess', pts, note);
+  const score = $('chess-score');
+  window.Scores.showResult('chess', pts, note, score);
+  score.hidden = false;
 }
 
 export function mountLocal(view) {
@@ -1177,6 +1179,11 @@ export function mountLocal(view) {
   const levelSel = $('ai-level');
   const speedSel = $('ai-speed');
   let active = false;
+  const clearScore = () => {
+    const score = $('chess-score');
+    score.hidden = true;
+    score.replaceChildren();
+  };
   const prepare = () => {
     active = true;
     mode = modeSel.value;
@@ -1185,6 +1192,7 @@ export function mountLocal(view) {
     aiLevel = levelSel.value;
     boardView.closePromotion();
     showResult(null);
+    clearScore();
     initBoard();
     boardView.orient(mode === 'pve' ? playerColor : 'w');
     boardView.onChoose(selectCell);
@@ -1224,6 +1232,7 @@ export function mountLocal(view) {
     pause() {
       active = false;
       boardView.closePromotion();
+      clearScore();
       initBoard();
     },
   };

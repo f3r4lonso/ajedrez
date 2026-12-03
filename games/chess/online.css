@@ -183,7 +183,16 @@ input {
 }
 .square:focus-visible {
   z-index: 1;
-  outline-offset: -3px;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.square:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  box-shadow: inset 0 0 0 2px #17211d;
+  z-index: 2;
+  pointer-events: none;
 }
 .piece-white {
   color: #fffaf0;

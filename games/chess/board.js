@@ -150,15 +150,16 @@ export function mountBoard() {
       const { button, castle } = cell;
       const p = pieces.get(square);
       const canCastle = castleSquares.has(square);
+      const isTarget = targets.has(square);
       paintArt(cell, p);
       castle.hidden = !canCastle;
       button.classList.toggle('last', square === last?.from || square === last?.to);
       button.classList.toggle('selected', square === selected);
-      button.classList.toggle('target', targets.has(square));
+      button.classList.toggle('target', isTarget);
       button.classList.toggle('checked', square === checked);
       const label = p ? `${pieceNames[p.type]} (${colorNames[p.color]})` : 'vacía';
       const detail = canCastle ? ', enroque disponible' : square === checked ? ', en jaque' : '';
-      button.setAttribute('aria-label', `${square}: ${label}${detail}`);
+      button.setAttribute('aria-label', `${square}: ${label}${detail}${isTarget ? ', destino legal' : ''}`);
       button.setAttribute('aria-pressed', String(square === selected));
       button.setAttribute('aria-disabled', String(!playable || (!selected && p?.color !== turn)));
     }

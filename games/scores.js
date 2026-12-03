@@ -134,12 +134,11 @@
     return wrap;
   }
 
-  // Muestra puntaje + formulario de nombre + tabla dentro del overlay de fin de partida.
-  function showResult(game, score, note) {
+  // Muestra el puntaje en el contenedor indicado o en el overlay clásico.
+  function showResult(game, score, note, container = document.getElementById('overlay')) {
+    if (!container) return;
     injectStyle();
-    const overlay = document.getElementById('overlay');
-    if (!overlay) return;
-    const old = overlay.querySelector('.sc-box');
+    const old = container.querySelector('.sc-box');
     if (old) old.remove();
     const box = document.createElement('div');
     box.className = 'sc-box';
@@ -183,10 +182,10 @@
       if (e.key === 'Enter') save();
     });
 
-    const firstBtn = overlay.querySelector('button');
-    if (firstBtn) overlay.insertBefore(box, firstBtn);
-    else overlay.appendChild(box);
-    overlay.style.overflowY = 'auto';
+    const firstBtn = container.querySelector('button');
+    if (firstBtn) firstBtn.before(box);
+    else container.appendChild(box);
+    container.style.overflowY = 'auto';
   }
 
   // Boton flotante con el ranking completo (top 10).
