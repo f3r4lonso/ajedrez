@@ -33,10 +33,10 @@ test('la raíz abre el ajedrez y el mismo servicio entrega el online y el arte',
   try {
     const home = await fetch(`${server.base}/`);
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /id="board"/);
+    assert.match(await home.text(), /id="chessboard"/);
     const online = await fetch(`${server.base}/games/chess/online.html`);
     assert.equal(online.status, 200);
-    assert.match(await online.text(), /id="chessboard"/);
+    assert.match(await online.text(), /online-redirect\.js/);
     const art = await fetch(`${server.base}/games/chess/assets/pieces/clasico/wk.png`);
     assert.equal(art.status, 200);
     assert.equal(art.headers.get('content-type'), 'image/png');
