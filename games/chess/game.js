@@ -1068,7 +1068,7 @@ function updateTurnUI() {
   start.hidden = started;
   restart.hidden = !gameOver;
   $('local-resign').hidden = !started || gameOver;
-  if (!started) say('Pulsa «Empezar partida» para jugar.');
+  if (!started) say('');
   else if (gameOver) say(resultMessage);
   else {
     const thinking = aiThinking ? ` · IA (${AI_LEVELS[aiLevel].label}) pensando…` : '';
