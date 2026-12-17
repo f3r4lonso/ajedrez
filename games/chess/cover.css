@@ -32,6 +32,13 @@ body:not(.in-match) {
 #chess-cover {
   width: min(520px, 100%);
   margin: min(34vh, 300px) auto 0;
+}
+
+#chess-cover:has(#cover-menu[hidden]) {
+  margin-top: min(52vh, 440px);
+}
+
+#cover-menu {
   padding: 18px;
   background: rgb(22 19 25 / 86%);
   border: 4px solid #5b5560;
@@ -39,8 +46,45 @@ body:not(.in-match) {
     inset 0 0 0 2px #1a1719,
     0 0 0 4px #0b0a0d,
     0 18px 40px rgb(0 0 0 / 55%);
+  animation: cover-unfold 260ms ease-out;
 }
 
+#fight {
+  display: block;
+  width: min(190px, 60%);
+  min-height: 0;
+  margin: 0 auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 65%));
+  animation: fight-pulse 1.8s ease-in-out infinite;
+}
+
+#fight img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+#chess-cover #fight:not(:disabled):hover {
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 65%)) brightness(1.15);
+  transform: scale(1.03);
+}
+
+@keyframes cover-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scaleY(0.96);
+  }
+}
+
+@keyframes fight-pulse {
+  50% {
+    filter: drop-shadow(0 10px 18px rgb(0 0 0 / 65%)) brightness(1.18);
+  }
+}
 #chess-cover .chess-cover-header {
   border: 0;
   padding: 0;
@@ -124,13 +168,19 @@ body:not(.in-match) {
   #chess-cover {
     margin-top: 30vw;
   }
+  #chess-cover:has(#cover-menu[hidden]) {
+    margin-top: 70vw;
+  }
   #chess-cover .settings {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #chess-cover button {
+  #chess-cover button,
+  #cover-menu,
+  #fight {
     transition: none;
+    animation: none;
   }
 }

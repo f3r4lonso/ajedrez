@@ -25,6 +25,8 @@ const test = base.extend({
   baseURL: async ({ chessOrigin }, use) => use(chessOrigin),
 });
 
+const fight = (page) => page.getByRole('button', { name: 'Fight' });
+const startButton = (page) => page.getByRole('button', { name: 'Empezar partida', exact: true });
 const bodyBackground = (page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundImage);
 
@@ -41,6 +43,7 @@ test('la portada muestra el fondo ilustrado y un título accesible', async ({ pa
 
 test('empezar partida retira el fondo y volver a la portada lo restaura', async ({ page }) => {
   await page.goto(chessPath);
+  await fight(page).click();
   await page.getByRole('button', { name: 'Empezar partida', exact: true }).click();
   await expect(page.locator('#play-area')).toBeVisible();
   expect(await bodyBackground(page)).toBe('none');
@@ -54,8 +57,26 @@ test('empezar partida retira el fondo y volver a la portada lo restaura', async 
 test('la portada no desborda y sus controles son táctiles', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(chessPath);
+  await fight(page).click();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(360);
   const box = await page.getByRole('button', { name: 'Empezar partida', exact: true }).boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(42);
+});
+
+test('al abrir solo se ve el fondo y el botón Fight; Fight despliega el menú', async ({ page }) => {
+  await page.goto(chessPath);
+  await expect(fight(page)).toBeVisible();
+  await expect(startButton(page)).toBeHidden();
+  await expect(page.getByRole('combobox', { name: 'Modo', exact: true })).toBeHidden();
+  await fight(page).click();
+  await expect(startButton(page)).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Modo', exact: true })).toBeVisible();
+  await expect(fight(page)).toBeHidden();
+});
+
+test('los enlaces de invitación abren el menú sin pasar por Fight', async ({ page }) => {
+  await page.goto(chessPath + '?modo=online');
+  await expect(fight(page)).toBeHidden();
+  await expect(page.getByRole('combobox', { name: 'Ritmo' })).toBeVisible();
 });

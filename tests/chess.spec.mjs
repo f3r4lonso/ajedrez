@@ -46,6 +46,7 @@ const test = base.extend({
 const board = (page) => page.getByRole('group', { name: 'Tablero de ajedrez' });
 const cell = (page, square) =>
   board(page).getByRole('button', { name: new RegExp(`^${square}:`, 'i') });
+const unfold = (page) => page.getByRole('button', { name: 'Fight' }).click();
 const mode = (page) => page.getByRole('combobox', { name: 'Modo', exact: true });
 const startButton = (page) => page.getByRole('button', { name: 'Empezar partida', exact: true });
 const pieces = (page) => page.getByRole('combobox', { name: 'Estilo de piezas', exact: true });
@@ -77,6 +78,7 @@ test('tablero común grande, controles utilizables y arte Clásico por defecto',
   isMobile,
 }) => {
   await page.goto(chessPath);
+  await unfold(page);
   await mode(page).selectOption({ label: '1 vs 1 local' });
   await expect(pieces(page).locator('option:checked')).toHaveText('Clásico');
   await expect(maps(page)).toHaveValue('verde');
@@ -109,6 +111,7 @@ test('tablero común grande, controles utilizables y arte Clásico por defecto',
 
 test('fondo negro y configuración de mapas aplicada al entrar a la partida', async ({ page }) => {
   await page.goto(chessPath);
+  await unfold(page);
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await mode(page).selectOption('pvp');
   for (const style of ['clasico', 'elfos', 'orcos', 'infierno']) {
@@ -119,6 +122,7 @@ test('fondo negro y configuración de mapas aplicada al entrar a la partida', as
     );
   }
   await page.reload();
+  await unfold(page);
   await expect(maps(page)).toHaveValue('infierno');
   await mode(page).selectOption('pvp');
   await startButton(page).click();
@@ -127,6 +131,7 @@ test('fondo negro y configuración de mapas aplicada al entrar a la partida', as
 
 test('la portada configura y la partida oculta los menús', async ({ page }) => {
   await page.goto(chessPath);
+  await unfold(page);
   const ai = page.getByRole('button', { name: 'Contra la IA' });
   const friend = page.getByRole('button', { name: 'Contra un amigo' });
   await expect(ai).toBeVisible();
@@ -146,6 +151,7 @@ test('la portada configura y la partida oculta los menús', async ({ page }) => 
 
 test('el cartel se superpone al tablero y se puede ocultar para ver la última jugada', async ({ page }) => {
   await page.goto(chessPath);
+  await unfold(page);
   await mode(page).selectOption('pvp');
   await startButton(page).click();
   for (const square of ['f2', 'f3', 'e7', 'e5', 'g2', 'g4', 'd8', 'h4']) {
@@ -165,6 +171,7 @@ test('el cartel se superpone al tablero y se puede ocultar para ver la última j
 
 test('local ignora un intento de mover hasta Empezar partida', async ({ page, isMobile }) => {
   await page.goto(chessPath);
+  await unfold(page);
   await mode(page).selectOption({ label: '1 vs 1 local' });
   await expect(startButton(page)).toBeVisible();
   await expect(board(page)).toBeHidden();
@@ -208,6 +215,7 @@ for (const aiMode of ['1 vs IA', 'IA vs IA']) {
       };
     });
     await page.goto(chessPath);
+    await unfold(page);
     await mode(page).selectOption({ label: aiMode });
     if (aiMode === '1 vs IA') {
       await page.getByRole('combobox', { name: 'Tu color' }).selectOption({ label: 'Negras' });
@@ -265,6 +273,7 @@ for (const preset of ['', '3+2']) {
       const black = await blackContext.newPage();
       monitor(black);
       await white.goto(chessPath);
+      await unfold(white);
       await mode(white).selectOption({ label: '1 vs 1 por enlace' });
       await white
         .getByRole('combobox', { name: 'Ritmo' })
