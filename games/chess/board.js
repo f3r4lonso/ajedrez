@@ -1,3 +1,4 @@
+import { mountBoardArt } from './board-art.js';
 import { mountPieceArt } from './piece-art.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,15 +18,18 @@ export function say(text) {
 }
 
 export function showResult(outcome) {
+  const poster = $('chess-result');
   const image = $('result-art');
-  if (outcome) {
-    if (image.src !== RESULT_ART[outcome]) image.src = RESULT_ART[outcome];
-    image.alt = outcome === 'victory' ? 'Victoria' : 'Derrota';
-  } else {
+  if (!outcome) {
+    poster.hidden = true;
     image.removeAttribute('src');
+    return;
   }
-  image.hidden = !outcome;
-  $('chess-result').hidden = !outcome;
+  // Repeated online updates must not reopen an already dismissed result.
+  if (image.src === RESULT_ART[outcome]) return;
+  image.src = RESULT_ART[outcome];
+  image.alt = outcome === 'victory' ? 'Victoria' : 'Derrota';
+  poster.hidden = false;
 }
 
 export function fenPieces(fen) {
@@ -45,6 +49,15 @@ export function fenPieces(fen) {
 
 export function mountBoard() {
   const root = $('chessboard');
+  $('dismiss-result').addEventListener('click', () => {
+    $('chess-result').hidden = true;
+    root.querySelector('[tabindex="0"]').focus({ preventScroll: true });
+  });
+  mountBoardArt($('board-style'), (url) => {
+    if (url) root.style.setProperty('--board-art', `url("${url}")`);
+    else root.style.removeProperty('--board-art');
+    root.classList.toggle('has-board-art', Boolean(url));
+  });
   const dialog = $('promotion');
   const options = $('promotion-options');
   const cells = new Map();
@@ -95,6 +108,9 @@ export function mountBoard() {
       button.tabIndex = -1;
       button.dataset.square = square;
       button.className = `square${(FILES.indexOf(file) + RANKS.indexOf(rank)) % 2 ? ' dark' : ''}`;
+      const x = (FILES.indexOf(file) / 7) * 100;
+      const y = (RANKS.indexOf(rank) / 7) * 100;
+      button.style.backgroundPosition = `${x}% ${y}%`;
       const art = makeArt();
       const coordinate = document.createElement('small');
       coordinate.textContent = square;
@@ -138,9 +154,13 @@ export function mountBoard() {
     view = next;
     const { pieces, selected, last, moves = [], playable = false, turn, checked } = next;
     const targets = new Set();
+    const castleTargets = new Set();
     const castleSquares = new Set();
     for (const move of moves) {
-      if (move.from === selected) targets.add(move.to);
+      if (move.from === selected) {
+        targets.add(move.to);
+        if (move.castle) castleTargets.add(move.to);
+      }
       if (move.castle && playable) {
         castleSquares.add(move.from);
         castleSquares.add(`${move.castle === 'king' ? 'h' : 'a'}${move.from[1]}`);
@@ -156,6 +176,7 @@ export function mountBoard() {
       button.classList.toggle('last', square === last?.from || square === last?.to);
       button.classList.toggle('selected', square === selected);
       button.classList.toggle('target', isTarget);
+      button.classList.toggle('castle-target', castleTargets.has(square));
       button.classList.toggle('checked', square === checked);
       const label = p ? `${pieceNames[p.type]} (${colorNames[p.color]})` : 'vacía';
       const detail = canCastle ? ', enroque disponible' : square === checked ? ', en jaque' : '';

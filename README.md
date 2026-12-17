@@ -1,8 +1,9 @@
 # Ajedrez
 
 Minijuego de ajedrez independiente. Incluye modos locales, IA con Stockfish,
-partidas privadas por enlace, chat y cuatro estilos de piezas sobre el mismo
-tablero verde. Clásico pixel art es el estilo inicial.
+partidas privadas por enlace, chat y cuatro estilos de piezas. El tablero
+compartido es verde por defecto y ofrece cuatro mapas ilustrados opcionales.
+Clásico pixel art es el estilo inicial de las piezas.
 
 ## Ejecutarlo
 

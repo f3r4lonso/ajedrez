@@ -23,7 +23,7 @@ function connectionError(error) {
   return error.status ? error.message : 'No se pudo conectar al servidor.';
 }
 
-export function mountOnline(board, mode, initialId) {
+export function mountOnline(board, initialId, onStart, lockModes) {
   const enter = $('enter');
   const clockEl = $('chess-clock');
   const preset = $('clock-preset');
@@ -129,6 +129,13 @@ export function mountOnline(board, mode, initialId) {
 
   function draw() {
     if (!room) return;
+    if (room.ready && !chatCleanup) {
+      onStart();
+      $('online-controls').hidden = false;
+      $('chess-chat').hidden = false;
+      chatCleanup = mountRoomChat($('chess-chat'), { request: api, game: 'chess', room: room.id });
+      document.querySelector('#chessboard [tabindex="0"]').focus({ preventScroll: true });
+    }
     const moves = playable() ? room.legalMoves ?? [] : [];
     board.render({
       pieces,
@@ -142,6 +149,7 @@ export function mountOnline(board, mode, initialId) {
     });
     $('invitation').hidden = room.ready;
     $('resign').disabled = !room.ready || !!room.result || busy || offline;
+    $('resign').hidden = Boolean(room.result);
     $('fresh').hidden = !room.result;
     if (room.result) {
       const { winner, reason } = room.result;
@@ -202,15 +210,11 @@ export function mountOnline(board, mode, initialId) {
     history.replaceState(null, '', invite);
     $('invite-link').value = invite.href;
     $('lobby').hidden = true;
-    $('online-controls').hidden = false;
-    $('chess-chat').hidden = false;
-    mode.disabled = true;
+    lockModes(true);
     board.orient(data.room.color);
     board.onChoose(choose);
     accept(data, sequence);
-    chatCleanup = mountRoomChat($('chess-chat'), { request: api, game: 'chess', room: room.id });
     if (!room.ready) $('copy').focus();
-    else document.querySelector('#chessboard [tabindex="0"]').focus();
     scheduleSync();
   }
 
@@ -321,7 +325,7 @@ export function mountOnline(board, mode, initialId) {
   listen(enter, 'click', async () => {
     initAudio();
     enter.disabled = true;
-    mode.disabled = true;
+    lockModes(true);
     showError();
     try {
       const timeControl = $('time-control').value;
@@ -333,7 +337,7 @@ export function mountOnline(board, mode, initialId) {
     } catch (error) {
       showError(connectionError(error));
       enter.disabled = false;
-      mode.disabled = false;
+      lockModes(false);
     }
   });
 
@@ -351,13 +355,13 @@ export function mountOnline(board, mode, initialId) {
     const credential = initialId && stored(key(initialId));
     if (credential) {
       say('Recuperando tu asiento…');
-      mode.disabled = true;
+      lockModes(true);
       try {
         const sequence = ++requestNumber;
         start(await api(roomPath(initialId), 'GET', {}, credential), credential, sequence);
         return;
       } catch (error) {
-        mode.disabled = false;
+        lockModes(false);
         if (error.status !== 401) {
           say('No se pudo recuperar el asiento.');
           showError(connectionError(error));

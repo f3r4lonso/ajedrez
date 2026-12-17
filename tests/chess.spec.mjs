@@ -49,6 +49,7 @@ const cell = (page, square) =>
 const mode = (page) => page.getByRole('combobox', { name: 'Modo', exact: true });
 const startButton = (page) => page.getByRole('button', { name: 'Empezar partida', exact: true });
 const pieces = (page) => page.getByRole('combobox', { name: 'Estilo de piezas', exact: true });
+const maps = (page) => page.getByRole('combobox', { name: 'Estilo de tablero', exact: true });
 const timers = (page) => page.getByRole('timer');
 
 async function expectPawnMoved(page) {
@@ -66,20 +67,8 @@ async function assertBoardLayout(page, minimumWidth) {
   expect(Math.abs(box.width - box.height)).toBeLessThan(3);
   expect(box.x).toBeGreaterThanOrEqual(-1);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
-  for (const [label, control] of [
-    ['Modo', mode(page)],
-    ['Estilo de piezas', pieces(page)],
-    ['Empezar partida', startButton(page)],
-  ]) {
-    await control.click({ trial: true, timeout: 7_000 });
-    const rect = await control.boundingBox();
-    const currentBoard = await grid.boundingBox();
-    const overlaps =
-      rect.x < currentBoard.x + currentBoard.width &&
-      rect.x + rect.width > currentBoard.x &&
-      rect.y < currentBoard.y + currentBoard.height &&
-      rect.y + rect.height > currentBoard.y;
-    expect(overlaps, `${label} no invade el tablero`).toBe(false);
+  for (const control of [mode(page), pieces(page), maps(page), startButton(page)]) {
+    await expect(control).toBeHidden();
   }
 }
 
@@ -90,26 +79,26 @@ test('tablero común grande, controles utilizables y arte Clásico por defecto',
   await page.goto(chessPath);
   await mode(page).selectOption({ label: '1 vs 1 local' });
   await expect(pieces(page).locator('option:checked')).toHaveText('Clásico');
-  await expect(page.getByLabel('Estilo de tablero', { exact: true })).toHaveCount(0);
+  await expect(maps(page)).toHaveValue('verde');
+  await startButton(page).click();
+  await expect(cell(page, 'e2')).toHaveCSS('background-image', 'none');
   const sprite = cell(page, 'e2').locator('img');
   await expect(sprite).toHaveAttribute('src', /\/pieces\/clasico\/wp\.png$/);
   await expect.poll(() => sprite.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   await assertBoardLayout(page, isMobile ? page.viewportSize().width - 48 : 541);
 
   const originalBoard = await board(page).elementHandle();
-  await mode(page).selectOption({ label: '1 vs IA' });
-  await expect(board(page)).toBeVisible();
-  expect(
-    await board(page).evaluate((element, original) => element === original, originalBoard),
-  ).toBe(true);
-
   if (isMobile) {
     const { width, height } = page.viewportSize();
     await page.setViewportSize({ width: height, height: width });
     await assertBoardLayout(page, Math.floor(width * 0.68));
   }
 
-  await mode(page).selectOption({ label: '1 vs 1 por enlace' });
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Rendirse' }).click();
+  await page.getByRole('button', { name: 'Volver a la portada' }).click();
+  await page.getByRole('button', { name: 'Contra un amigo' }).click();
+  await expect(board(page)).toBeHidden();
   await expect(page.getByRole('button', { name: /crear sala/i })).toBeEnabled();
   expect(
     await page
@@ -118,22 +107,67 @@ test('tablero común grande, controles utilizables y arte Clásico por defecto',
   ).toBe(true);
 });
 
+test('fondo negro y configuración de mapas aplicada al entrar a la partida', async ({ page }) => {
+  await page.goto(chessPath);
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await mode(page).selectOption('pvp');
+  for (const style of ['clasico', 'elfos', 'orcos', 'infierno']) {
+    await maps(page).selectOption(style);
+    await expect(page.locator('[data-square="e2"]')).toHaveCSS(
+      'background-image',
+      new RegExp(`/boards/${style}/board\\.webp`),
+    );
+  }
+  await page.reload();
+  await expect(maps(page)).toHaveValue('infierno');
+  await mode(page).selectOption('pvp');
+  await startButton(page).click();
+  await expect(cell(page, 'e2')).toHaveCSS('background-image', /\/boards\/infierno\/board\.webp/);
+});
+
+test('la portada configura y la partida oculta los menús', async ({ page }) => {
+  await page.goto(chessPath);
+  const ai = page.getByRole('button', { name: 'Contra la IA' });
+  const friend = page.getByRole('button', { name: 'Contra un amigo' });
+  await expect(ai).toBeVisible();
+  await expect(friend).toBeVisible();
+  await expect(board(page)).toBeHidden();
+  await friend.click();
+  await expect(page.getByRole('combobox', { name: 'Ritmo' })).toBeVisible();
+  await ai.click();
+  await expect(page.getByRole('combobox', { name: 'Tu color' })).toBeVisible();
+  await startButton(page).click();
+  await expect(board(page)).toBeVisible();
+  await expect(pieces(page)).toBeHidden();
+  await expect(maps(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Rendirse' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Chat de la partida' })).toBeHidden();
+});
+
+test('el cartel se superpone al tablero y se puede ocultar para ver la última jugada', async ({ page }) => {
+  await page.goto(chessPath);
+  await mode(page).selectOption('pvp');
+  await startButton(page).click();
+  for (const square of ['f2', 'f3', 'e7', 'e5', 'g2', 'g4', 'd8', 'h4']) {
+    await cell(page, square).click();
+  }
+  const poster = page.locator('#chess-result');
+  await expect(poster).toBeVisible();
+  const overlay = await poster.boundingBox();
+  const grid = await board(page).boundingBox();
+  expect(overlay).toEqual(grid);
+  await poster.getByRole('button', { name: 'Ver tablero' }).click();
+  await expect(poster).toBeHidden();
+  await expect(cell(page, 'h4')).toHaveAccessibleName(/dama.*negras/i);
+  await expect(cell(page, 'h4')).toHaveClass(/\blast\b/);
+  await expect(cell(page, 'd8')).toHaveClass(/\blast\b/);
+});
+
 test('local ignora un intento de mover hasta Empezar partida', async ({ page, isMobile }) => {
   await page.goto(chessPath);
   await mode(page).selectOption({ label: '1 vs 1 local' });
   await expect(startButton(page)).toBeVisible();
-  await expect(cell(page, 'e2')).toHaveAccessibleName(/pe[oó]n.*blanc/i);
-  for (const square of ['e2', 'e4']) {
-    const source = cell(page, square);
-    await source.scrollIntoViewIfNeeded();
-    const { x, y, width, height } = await source.boundingBox();
-    // Un clic/tap físico es intencional: locator.click esperaría un estado habilitado.
-    const point = [x + width / 2, y + height / 2];
-    if (isMobile) await page.touchscreen.tap(...point);
-    else await page.mouse.click(...point);
-  }
-  await expect(cell(page, 'e2')).toHaveAccessibleName(/pe[oó]n.*blanc/i);
-  await expect(cell(page, 'e4')).toHaveAccessibleName(/vac[ií]a/i);
+  await expect(board(page)).toBeHidden();
 
   await startButton(page).click();
   if (isMobile) {
@@ -181,8 +215,7 @@ for (const aiMode of ['1 vs IA', 'IA vs IA']) {
     await expect(startButton(page)).toBeVisible();
     await page.clock.runFor(4_000);
     expect(await page.evaluate(() => globalThis.__chessSearches)).toBe(0);
-    await expect(cell(page, 'e2')).toHaveAccessibleName(/pe[oó]n.*blanc/i);
-    await expect(cell(page, 'e4')).toHaveAccessibleName(/vac[ií]a/i);
+    await expect(board(page)).toBeHidden();
 
     await startButton(page).click();
     await page.clock.runFor(4_000);
@@ -253,7 +286,7 @@ for (const preset of ['', '3+2']) {
       } else {
         expect(created.clock).toBeNull();
       }
-      await expect(cell(white, 'e2')).toBeDisabled();
+      await expect(board(white)).toBeHidden();
       const invite = await white
         .getByRole('textbox', { name: /enlace para tu rival/i })
         .inputValue();
@@ -268,6 +301,10 @@ for (const preset of ['', '3+2']) {
       expect(joined).toMatchObject({ id: created.id, ready: true, color: 'b' });
       await expect(cell(white, 'e2')).toBeEnabled();
       await expect(cell(black, 'e7')).toBeDisabled();
+      for (const tab of [white, black]) {
+        await expect(tab.getByRole('region', { name: 'Chat de la partida' })).toBeVisible();
+        await expect(pieces(tab)).toBeHidden();
+      }
       if (preset) {
         expect(joined.clock).toMatchObject({
           preset,

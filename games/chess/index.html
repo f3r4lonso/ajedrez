@@ -10,9 +10,20 @@
   </head>
   <body>
     <main>
-      <header>
-        <h1>Ajedrez</h1>
+      <section id="chess-cover" aria-labelledby="cover-title">
+      <header class="chess-cover-header">
+        <h1 id="cover-title">Ajedrez</h1>
       </header>
+      <div class="cover-modes" role="group" aria-label="Elige rival">
+        <button type="button" data-cover-mode="pve" aria-pressed="true">
+          <img src="assets/pieces/clasico/wn.png" alt="" />
+          Contra la IA
+        </button>
+        <button type="button" data-cover-mode="online" aria-pressed="false">
+          <img src="assets/pieces/clasico/bk.png" alt="" />
+          Contra un amigo
+        </button>
+      </div>
       <div class="actions settings">
         <label>Modo
           <select id="game-mode">
@@ -28,6 +39,15 @@
             <option value="cielo-e-infierno">Cielo e infierno</option>
             <option value="elfos-y-orcos">Elfos y orcos</option>
             <option value="dota-2">Dota 2</option>
+          </select>
+        </label>
+        <label>Estilo de tablero
+          <select id="board-style">
+            <option value="verde">Verde</option>
+            <option value="clasico">Madera clásica</option>
+            <option value="elfos">Bosque élfico</option>
+            <option value="orcos">Fortaleza orca</option>
+            <option value="infierno">Infierno de lava</option>
           </select>
         </label>
         <div class="actions" id="ai-settings" hidden>
@@ -54,16 +74,8 @@
           </label>
         </div>
       </div>
-      <p id="online-status" role="status"></p>
-      <p id="online-error" role="alert" hidden></p>
-      <div id="chess-result" hidden>
-        <img id="result-art" class="result-art" alt="" hidden />
-      </div>
-      <section id="chess-score" aria-label="Puntuación de la partida" hidden></section>
       <div class="actions" id="local-controls" hidden>
         <button id="btn-start" type="button">Empezar partida</button>
-        <button id="btn-restart" type="button" hidden>Preparar otra partida</button>
-        <span>Capturas: Blancas <b id="cap-w">0</b> · Negras <b id="cap-b">0</b></span>
       </div>
       <section id="lobby" class="actions" aria-label="Sala de ajedrez" hidden>
         <label id="time-control-label">Ritmo
@@ -83,7 +95,10 @@
           <button id="copy" type="button">Copiar enlace</button>
         </div>
       </section>
-      <div id="play-area">
+      </section>
+      <p id="online-status" role="status"></p>
+      <p id="online-error" role="alert" hidden></p>
+      <div id="play-area" hidden>
         <div id="board-panel">
           <div class="actions" id="chess-clock" role="group" aria-label="Reloj de la partida" hidden>
             <div id="clock-preset"></div>
@@ -91,13 +106,23 @@
             <span id="clock-b">Negras <b role="timer">0:00</b></span>
             <button id="mute-clock" type="button" aria-pressed="false">Silenciar tic</button>
           </div>
-          <p id="board-help">Elige una pieza y su destino. Con el teclado, usa las flechas y pulsa Intro o Espacio.</p>
-          <div id="chessboard" role="group" aria-label="Tablero de ajedrez" aria-describedby="board-help"></div>
+          <p id="board-help" class="board-help">Elige una pieza y su destino. Con el teclado, usa las flechas y pulsa Intro o Espacio.</p>
+          <div class="board-stage">
+            <div id="chessboard" role="group" aria-label="Tablero de ajedrez" aria-describedby="board-help"></div>
+            <div id="chess-result" hidden>
+              <img id="result-art" class="result-art" alt="" />
+              <button id="dismiss-result" type="button">Ver tablero</button>
+            </div>
+          </div>
           <div class="actions below" id="online-controls" hidden>
             <button id="resign" type="button">Rendirse</button>
-            <a id="fresh" href="index.html?modo=online" hidden>Crear otra sala</a>
-            <a href="index.html">Volver a modos</a>
+            <a id="fresh" href="index.html?modo=online" hidden>Volver a la portada</a>
           </div>
+          <div class="actions below" id="local-match-controls" hidden>
+            <button id="local-resign" type="button">Rendirse</button>
+            <button id="btn-restart" type="button" hidden>Volver a la portada</button>
+          </div>
+          <section id="chess-score" aria-label="Puntuación de la partida" hidden></section>
         </div>
         <section id="chess-chat" class="room-chat" aria-label="Chat de la partida" hidden></section>
       </div>

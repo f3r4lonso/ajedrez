@@ -1063,12 +1063,11 @@ function updateTurnUI() {
     last: lastMove && { from: toSquare(lastMove.from), to: toSquare(lastMove.to) },
     checked: kingInCheck(turn) && toSquare(findKing(turn)),
   });
-  $('cap-w').textContent = captured.w;
-  $('cap-b').textContent = captured.b;
   const start = $('btn-start');
   const restart = $('btn-restart');
   start.hidden = started;
-  restart.hidden = !started;
+  restart.hidden = !gameOver;
+  $('local-resign').hidden = !started || gameOver;
   if (!started) say('Pulsa «Empezar partida» para jugar.');
   else if (gameOver) say(resultMessage);
   else {
@@ -1172,7 +1171,7 @@ function recordScore(winner) {
   score.hidden = false;
 }
 
-export function mountLocal(view) {
+export function mountLocal(view, onStart, onReturn) {
   boardView = view;
   const modeSel = $('game-mode');
   const colorSel = $('player-color');
@@ -1202,12 +1201,19 @@ export function mountLocal(view) {
     if (started || !active) return;
     initAudio();
     started = true;
+    onStart();
     scheduleAI();
-    document.querySelector('#chessboard [tabindex="0"]').focus();
+    document.querySelector('#chessboard [tabindex="0"]').focus({ preventScroll: true });
   });
   $('btn-restart').addEventListener('click', () => {
     prepare();
+    onReturn();
     $('btn-start').focus();
+  });
+  $('local-resign').addEventListener('click', () => {
+    if (!active || !started || gameOver || !window.confirm('¿Quieres finalizar la partida?')) return;
+    const resigned = mode === 'pve' ? playerColor : turn;
+    endGame(mode === 'eve' ? null : opponent(resigned), 'Abandono.');
   });
   colorSel.addEventListener('change', prepare);
   speedSel.addEventListener('change', () => {

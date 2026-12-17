@@ -104,13 +104,52 @@ input {
   color: #c2e8cc;
   font-weight: 650;
 }
+.chess-cover-header h1 {
+  font-size: clamp(2.75rem, 9vw, 5rem);
+}
+.cover-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.cover-modes button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 6px;
+  background: #121b19;
+  font-weight: 700;
+}
+.cover-modes button[aria-pressed='true'] {
+  border-color: #f6c871;
+  background: #23332d;
+}
+.cover-modes img {
+  width: min(100%, 112px);
+  aspect-ratio: 1;
+}
+body.in-match .sc-fab {
+  display: none;
+}
+.board-stage {
+  position: relative;
+}
+#chess-result {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 12px;
+  padding: clamp(12px, 4%, 24px);
+  background: rgb(0 0 0 / 82%);
+}
 .result-art {
-  display: block;
   width: min(100%, 460px);
-  max-height: 260px;
+  height: 100%;
   object-fit: contain;
-  margin: 4px auto 10px;
-  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.4));
 }
 #online-error {
   color: #ffbfafff;
@@ -126,7 +165,7 @@ input {
   user-select: none;
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  #chessboard {
+  .board-stage {
     width: min(100%, calc(100dvh - 24px));
     margin-inline: auto;
   }
@@ -157,20 +196,37 @@ input {
 .square.selected {
   box-shadow: inset 0 0 0 4px #f4a934;
 }
+:root {
+  background: #000;
+}
+.has-board-art .square {
+  background-image: var(--board-art);
+  background-repeat: no-repeat;
+  background-size: 800% 800%;
+}
+.has-board-art .square small {
+  color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 2px #000;
+}
+.has-board-art .square.checked {
+  background-image: linear-gradient(#ef9c91a0, #ef9c91a0), var(--board-art);
+}
 .square.checked {
   background-color: #ef9c91;
 }
+.square.target {
+  isolation: isolate;
+}
 .square.target::after {
   content: '';
-  z-index: 1;
   position: absolute;
-  bottom: 10%;
-  right: 10%;
-  width: 15%;
-  aspect-ratio: 1;
-  background: #173c2e;
-  border: 1px solid #eef4ed;
-  border-radius: 50%;
+  inset: 0;
+  z-index: -1;
+  background: rgb(0 217 255 / 20%);
+  pointer-events: none;
+}
+.square.castle-target::after {
+  background: rgb(0 255 150 / 25%);
 }
 .castle-marker {
   z-index: 1;
@@ -218,10 +274,13 @@ input {
     700 clamp(0.48rem, 2vw, 0.65rem)/1 system-ui,
     sans-serif;
 }
-#board-help {
-  color: #c1d0c8;
-  font-size: .85rem;
-  margin: 8px 0;
+.board-help {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 #promotion {
   max-width: calc(100% - 24px);
