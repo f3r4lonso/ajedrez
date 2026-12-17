@@ -54,7 +54,7 @@ async function body(req) {
     length += chunk.length;
     if (length > 4096) {
       req.resume();
-      throw new RequestError(413, 'Mensaje demasiado grande.');
+      throw new RequestError(413, 'Message too large.');
     }
     chunks.push(chunk);
   }
@@ -135,12 +135,12 @@ function view(room, color, at) {
 
 function resultOf(board) {
   if (board.isCheckmate())
-    return { winner: board.turn() === 'w' ? 'b' : 'w', reason: 'Jaque mate' };
-  if (board.isStalemate()) return { winner: null, reason: 'Rey ahogado' };
-  if (board.isInsufficientMaterial()) return { winner: null, reason: 'Material insuficiente' };
-  if (board.isThreefoldRepetition()) return { winner: null, reason: 'Triple repetición' };
+    return { winner: board.turn() === 'w' ? 'b' : 'w', reason: 'Checkmate' };
+  if (board.isStalemate()) return { winner: null, reason: 'Stalemate' };
+  if (board.isInsufficientMaterial()) return { winner: null, reason: 'Insufficient material' };
+  if (board.isThreefoldRepetition()) return { winner: null, reason: 'Threefold repetition' };
   if (board.isDrawByFiftyMoves())
-    return { winner: null, reason: 'Regla de los cincuenta movimientos' };
+    return { winner: null, reason: 'Fifty-move rule' };
   return null;
 }
 
@@ -183,8 +183,8 @@ export async function makeChessServer({
     const canMate = !board.isInsufficientMaterial() &&
       board.board().flat().some((piece) => piece?.color === opponent && piece.type !== 'k');
     const result = canMate
-      ? { winner: opponent, reason: 'Tiempo agotado' }
-      : { winner: null, reason: 'Tiempo agotado sin posibilidad de mate' };
+      ? { winner: opponent, reason: 'Time out' }
+      : { winner: null, reason: 'Time out with no mating material' };
     update(room, room.fen, room.moves, JSON.stringify(result), storedClock(clock, null));
     return get.get(room.id);
   }
@@ -198,7 +198,7 @@ export async function makeChessServer({
         (req, id) => {
           const room = get.get(id);
           const color = room && colorFor(req, room);
-          return color ? { id: color, label: color === 'w' ? 'Blancas' : 'Negras' } : null;
+          return color ? { id: color, label: color === 'w' ? 'White' : 'Black' } : null;
         },
       ],
     ]),
@@ -208,7 +208,7 @@ export async function makeChessServer({
     if (path === '/api/chess/rooms' && req.method === 'POST') {
       const { timeControl } = await body(req);
       if (timeControl !== undefined && !rhythms.has(timeControl)) {
-        throw new RequestError(400, 'Ritmo de partida inválido.');
+        throw new RequestError(400, 'Invalid time control.');
       }
       const [initialMs] = rhythms.get(timeControl) ?? [];
       const clock = initialMs
@@ -221,47 +221,47 @@ export async function makeChessServer({
     }
 
     const match = /^\/api\/chess\/rooms\/([\w-]{16})(?:\/(join|moves|resign))?$/.exec(path);
-    if (!match) throw new RequestError(404, 'Ruta no encontrada.');
+    if (!match) throw new RequestError(404, 'Route not found.');
     const [, id, action] = match;
     if (!action && req.method === 'GET') {
       const room = get.get(id);
-      if (!room) throw new RequestError(404, 'No se encontró la sala.');
+      if (!room) throw new RequestError(404, 'Room not found.');
       const color = colorFor(req, room);
-      if (!color) throw new RequestError(401, 'No tienes un asiento en esta sala.');
+      if (!color) throw new RequestError(401, 'You do not have a seat in this room.');
       const at = now();
       return reply(res, 200, { room: view(expire(room, at), color, at) });
     }
-    if (!action || req.method !== 'POST') throw new RequestError(405, 'Método no permitido.');
+    if (!action || req.method !== 'POST') throw new RequestError(405, 'Method not allowed.');
     const data = await body(req);
     let room = get.get(id);
-    if (!room) throw new RequestError(404, 'No se encontró la sala.');
+    if (!room) throw new RequestError(404, 'Room not found.');
     const color = colorFor(req, room);
     const at = now();
 
     if (action === 'join') {
       if (color) return reply(res, 200, { room: view(expire(room, at), color, at) });
-      if (room.black) throw new RequestError(409, 'La sala ya tiene dos jugadores.');
+      if (room.black) throw new RequestError(409, 'The room already has two players.');
       const player = token(24);
       if (!join.run(player, storedClock(clockAt(room, at), at), id).changes) {
-        throw new RequestError(409, 'La sala ya tiene dos jugadores.');
+        throw new RequestError(409, 'The room already has two players.');
       }
       return reply(res, 200, { token: player, room: view(get.get(id), 'b', at) });
     }
 
-    if (!color) throw new RequestError(401, 'No tienes un asiento en esta sala.');
+    if (!color) throw new RequestError(401, 'You do not have a seat in this room.');
     const before = room;
     room = expire(room, at);
     if (room !== before) {
       return reply(res, 409, {
         code: 'TIMEOUT',
-        error: 'Se agotó el tiempo.',
+        error: 'Time has run out.',
         room: view(room, color, at),
       });
     }
     if (!room.black || room.result)
       throw new RequestError(
         409,
-        room.result ? 'La partida ya terminó.' : 'Todavía falta tu rival.',
+        room.result ? 'The game is already over.' : 'Your opponent has not joined yet.',
       );
     if (room.version !== data.version)
       throw new RequestError(409, 'El tablero cambió. Intenta de nuevo.');
@@ -270,7 +270,7 @@ export async function makeChessServer({
         room,
         room.fen,
         room.moves,
-        JSON.stringify({ winner: color === 'w' ? 'b' : 'w', reason: 'Abandono' }),
+        JSON.stringify({ winner: color === 'w' ? 'b' : 'w', reason: 'Resignation' }),
         storedClock(clockAt(room, at), null),
       );
     } else {
@@ -282,9 +282,9 @@ export async function makeChessServer({
         !square.test(data.to) ||
         (data.promotion !== undefined && !['q', 'r', 'b', 'n'].includes(data.promotion))
       ) {
-        throw new RequestError(400, 'Datos de la jugada inválidos.');
+        throw new RequestError(400, 'Invalid move data.');
       }
-      if (room.fen.split(' ')[1] !== color) throw new RequestError(409, 'No es tu turno.');
+      if (room.fen.split(' ')[1] !== color) throw new RequestError(409, 'It is not your turn.');
       const moves = JSON.parse(room.moves);
       const board = new Chess();
       for (const move of moves) board.move(move);
@@ -292,7 +292,7 @@ export async function makeChessServer({
       try {
         move = board.move({ from: data.from, to: data.to, promotion: data.promotion });
       } catch {
-        throw new RequestError(422, 'Esa jugada no es legal.');
+        throw new RequestError(422, 'That move is not legal.');
       }
       moves.push({
         from: move.from,
@@ -320,7 +320,7 @@ export async function makeChessServer({
       if (path.startsWith('/api/chat/')) return await chat(req, res, path);
       if (path.startsWith('/api/')) return await api(req, res, path);
       if (!['GET', 'HEAD'].includes(req.method))
-        throw new RequestError(405, 'Método no permitido.');
+        throw new RequestError(405, 'Method not allowed.');
       if (path === '/' || path === '/index.html') {
         res.writeHead(302, { Location: '/games/chess/index.html' });
         return res.end();
@@ -336,10 +336,10 @@ export async function makeChessServer({
         path.includes('\\') ||
         path.split('/').some((part) => part.startsWith('.'))
       ) {
-        throw new RequestError(404, 'Página no encontrada.');
+        throw new RequestError(404, 'Page not found.');
       }
       const info = await stat(file).catch(() => null);
-      if (!info?.isFile()) throw new RequestError(404, 'Página no encontrada.');
+      if (!info?.isFile()) throw new RequestError(404, 'Page not found.');
       res.writeHead(200, {
         'Content-Type': type,
         'Content-Length': info.size,
@@ -351,10 +351,10 @@ export async function makeChessServer({
         .pipe(res);
     } catch (error) {
       if (error instanceof RequestError) reply(res, error.status, { error: error.message });
-      else if (error instanceof URIError) reply(res, 400, { error: 'Dirección inválida.' });
+      else if (error instanceof URIError) reply(res, 400, { error: 'Invalid address.' });
       else {
         console.error(error);
-        reply(res, 500, { error: 'No se pudo completar la operación.' });
+        reply(res, 500, { error: 'The operation could not be completed.' });
       }
     }
   });

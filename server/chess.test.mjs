@@ -94,7 +94,7 @@ test('dos asientos, validación de jugadas, mate y resultado tras reiniciar', as
     await play('e7', 'e5', 2, black);
     await play('g2', 'g4', 3, white);
     const mate = await play('d8', 'h4', 4, black);
-    assert.deepEqual(mate.result, { winner: 'b', reason: 'Jaque mate' });
+    assert.deepEqual(mate.result, { winner: 'b', reason: 'Checkmate' });
     assert.equal((await server.send(`${path}/resign`, { version: 5 }, white.token)).status, 409);
     await server.close();
     server = await open(db);
@@ -126,7 +126,7 @@ test('triple repetición se calcula con el historial completo', async () => {
       );
       assert.equal(updated.status, 200);
     }
-    assert.deepEqual(updated.room.result, { winner: null, reason: 'Triple repetición' });
+    assert.deepEqual(updated.room.result, { winner: null, reason: 'Threefold repetition' });
   } finally {
     await server.close();
   }
@@ -159,7 +159,7 @@ test('el chat se comparte entre los miembros de una sola sala y persiste al rein
     assert.equal(sent.status, 201);
     assert.deepEqual(
       sent.messages.map(({ label, mine, text }) => [label, mine, text]),
-      [['Blancas', true, '<b>Buena partida</b>']],
+      [['White', true, '<b>Buena partida</b>']],
     );
     assert.equal((await server.send(path, { text: 'otro' }, white.token)).status, 429);
     assert.equal((await server.send(path, { text: '¡Igualmente!' }, black.token)).status, 201);
@@ -167,8 +167,8 @@ test('el chat se comparte entre los miembros de una sola sala y persiste al rein
     assert.deepEqual(
       peek.messages.map(({ label, mine }) => [label, mine]),
       [
-        ['Blancas', false],
-        ['Negras', true],
+        ['White', false],
+        ['Black', true],
       ],
     );
     assert.deepEqual(

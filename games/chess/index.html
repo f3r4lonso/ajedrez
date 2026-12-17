@@ -1,139 +1,146 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ajedrez</title>
+    <title>Dungeon Chess</title>
     <link rel="stylesheet" href="online.css" />
     <link rel="stylesheet" href="../online/room-chat.css" />
     <link rel="stylesheet" href="../ui.css" />
+    <link rel="stylesheet" href="cover.css" />
   </head>
   <body>
     <main>
       <section id="chess-cover" aria-labelledby="cover-title">
       <header class="chess-cover-header">
-        <h1 id="cover-title">Ajedrez</h1>
+        <h1 id="cover-title" class="sr-only">Ajedrez</h1>
       </header>
-      <div class="cover-modes" role="group" aria-label="Elige rival">
+      <button id="fight" type="button" aria-controls="cover-menu" aria-expanded="false">
+        <img src="assets/cover/fight.png" alt="Fight" />
+      </button>
+      <div id="cover-menu" hidden>
+      <div class="cover-modes" role="group" aria-label="Choose your opponent">
         <button type="button" data-cover-mode="pve" aria-pressed="true">
           <img src="assets/pieces/clasico/wn.png" alt="" />
-          Contra la IA
+          Vs the AI
         </button>
         <button type="button" data-cover-mode="online" aria-pressed="false">
           <img src="assets/pieces/clasico/bk.png" alt="" />
-          Contra un amigo
+          Vs a friend
         </button>
       </div>
       <div class="actions settings">
-        <label>Modo
+        <label>Mode
           <select id="game-mode">
             <option value="pvp">1 vs 1 local</option>
-            <option value="pve" selected>1 vs IA</option>
-            <option value="eve">IA vs IA</option>
-            <option value="online">1 vs 1 por enlace</option>
+            <option value="pve" selected>1 vs AI</option>
+            <option value="eve">AI vs AI</option>
+            <option value="online">1 vs 1 by link</option>
           </select>
         </label>
-        <label>Estilo de piezas
+        <label>Piece style
           <select id="piece-style">
-            <option value="clasico">Clásico</option>
-            <option value="cielo-e-infierno">Cielo e infierno</option>
-            <option value="elfos-y-orcos">Elfos y orcos</option>
+            <option value="clasico">Classic</option>
+            <option value="cielo-e-infierno">Heaven and hell</option>
+            <option value="elfos-y-orcos">Elves and orcs</option>
             <option value="dota-2">Dota 2</option>
           </select>
         </label>
-        <label>Estilo de tablero
+        <label>Board style
           <select id="board-style">
-            <option value="verde">Verde</option>
-            <option value="clasico">Madera clásica</option>
-            <option value="elfos">Bosque élfico</option>
-            <option value="orcos">Fortaleza orca</option>
-            <option value="infierno">Infierno de lava</option>
+            <option value="verde">Green</option>
+            <option value="clasico">Classic wood</option>
+            <option value="elfos">Elven forest</option>
+            <option value="orcos">Orc fortress</option>
+            <option value="infierno">Lava inferno</option>
           </select>
         </label>
         <div class="actions" id="ai-settings" hidden>
-          <label>Nivel IA
+          <label>AI level
             <select id="ai-level">
-              <option value="novice">Novato</option>
-              <option value="intermediate">Intermedio</option>
-              <option value="advanced" selected>Avanzado</option>
-              <option value="pro">Profesional</option>
+              <option value="novice">Novice</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="advanced" selected>Advanced</option>
+              <option value="pro">Professional</option>
             </select>
           </label>
-          <label>Velocidad
+          <label>Speed
             <select id="ai-speed">
-              <option value="1400">Lenta</option>
+              <option value="1400">Slow</option>
               <option value="800" selected>Normal</option>
-              <option value="350">Rápida</option>
+              <option value="350">Fast</option>
             </select>
           </label>
-          <label id="color-setting">Tu color
+          <label id="color-setting">Your color
             <select id="player-color">
-              <option value="w" selected>Blancas</option>
-              <option value="b">Negras</option>
+              <option value="w" selected>White</option>
+              <option value="b">Black</option>
             </select>
           </label>
         </div>
       </div>
       <div class="actions" id="local-controls" hidden>
-        <button id="btn-start" type="button">Empezar partida</button>
+        <button id="btn-start" type="button">Start game</button>
       </div>
-      <section id="lobby" class="actions" aria-label="Sala de ajedrez" hidden>
-        <label id="time-control-label">Ritmo
+      <section id="lobby" class="actions" aria-label="Chess room" hidden>
+        <label id="time-control-label">Time control
           <select id="time-control">
-            <option value="">Sin reloj</option>
+            <option value="">No clock</option>
             <option value="3+2">3+2</option>
             <option value="5+0">5+0</option>
             <option value="10+5">10+5</option>
           </select>
         </label>
-        <button id="enter" type="button" disabled>Crear sala privada</button>
+        <button id="enter" type="button" disabled>Create private room</button>
       </section>
-      <section id="invitation" aria-label="Invitación" hidden>
-        <label for="invite-link">Enlace para tu rival</label>
+      <section id="invitation" aria-label="Invitation" hidden>
+        <label for="invite-link">Link for your opponent</label>
         <div class="actions">
           <input id="invite-link" type="url" readonly />
-          <button id="copy" type="button">Copiar enlace</button>
+          <button id="copy" type="button">Copy link</button>
         </div>
       </section>
+      </div>
       </section>
       <p id="online-status" role="status"></p>
       <p id="online-error" role="alert" hidden></p>
       <div id="play-area" hidden>
         <div id="board-panel">
-          <div class="actions" id="chess-clock" role="group" aria-label="Reloj de la partida" hidden>
+          <div class="actions" id="chess-clock" role="group" aria-label="Game clock" hidden>
             <div id="clock-preset"></div>
-            <span id="clock-w">Blancas <b role="timer">0:00</b></span>
-            <span id="clock-b">Negras <b role="timer">0:00</b></span>
-            <button id="mute-clock" type="button" aria-pressed="false">Silenciar tic</button>
+            <span id="clock-w">White <b role="timer">0:00</b></span>
+            <span id="clock-b">Black <b role="timer">0:00</b></span>
+            <button id="mute-clock" type="button" aria-pressed="false">Mute tick</button>
           </div>
-          <p id="board-help" class="board-help">Elige una pieza y su destino. Con el teclado, usa las flechas y pulsa Intro o Espacio.</p>
+          <p id="board-help" class="board-help">Choose a piece and its destination. With the keyboard, use the arrow keys and press Enter or Space.</p>
           <div class="board-stage">
-            <div id="chessboard" role="group" aria-label="Tablero de ajedrez" aria-describedby="board-help"></div>
+            <div id="chessboard" role="group" aria-label="Chessboard" aria-describedby="board-help"></div>
             <div id="chess-result" hidden>
               <img id="result-art" class="result-art" alt="" />
-              <button id="dismiss-result" type="button">Ver tablero</button>
+              <button id="dismiss-result" type="button">View board</button>
             </div>
           </div>
           <div class="actions below" id="online-controls" hidden>
-            <button id="resign" type="button">Rendirse</button>
-            <a id="fresh" href="index.html?modo=online" hidden>Volver a la portada</a>
+            <button id="resign" type="button">Resign</button>
+            <a id="fresh" href="index.html?modo=online" hidden>Back to the title screen</a>
           </div>
           <div class="actions below" id="local-match-controls" hidden>
-            <button id="local-resign" type="button">Rendirse</button>
-            <button id="btn-restart" type="button" hidden>Volver a la portada</button>
+            <button id="local-resign" type="button">Resign</button>
+            <button id="btn-restart" type="button" hidden>Back to the title screen</button>
           </div>
-          <section id="chess-score" aria-label="Puntuación de la partida" hidden></section>
+          <section id="chess-score" aria-label="Game score" hidden></section>
         </div>
-        <section id="chess-chat" class="room-chat" aria-label="Chat de la partida" hidden></section>
+        <section id="chess-chat" class="room-chat" aria-label="Game chat" hidden></section>
       </div>
       <dialog id="promotion" aria-labelledby="promotion-title">
-        <h2 id="promotion-title">Coronar peón</h2>
+        <h2 id="promotion-title">Promote pawn</h2>
         <div id="promotion-options" class="actions"></div>
-        <button id="cancel-promotion" type="button">Cancelar</button>
+        <button id="cancel-promotion" type="button">Cancel</button>
       </dialog>
     </main>
     <script src="../ui.js"></script>
     <script src="../scores.js"></script>
+    <script src="cover.js"></script>
     <script src="index.js" type="module"></script>
   </body>
 </html>

@@ -2,17 +2,17 @@
 export function mountRoomChat(container, { request, game, room }) {
   const path = `/api/chat/${encodeURIComponent(game)}/${encodeURIComponent(room)}/messages`;
   container.innerHTML = `
-    <h2>Chat de la partida</h2>
-    <p class="room-chat__empty">Aún no hay mensajes.</p>
-    <div class="room-chat__log" role="log" aria-label="Mensajes de la partida" tabindex="0">
+    <h2>Game chat</h2>
+    <p class="room-chat__empty">No messages yet.</p>
+    <div class="room-chat__log" role="log" aria-label="Game messages" tabindex="0">
       <ol></ol>
     </div>
     <form class="room-chat__form">
       <label class="room-chat__input-label">
-        <span>Mensaje</span>
-        <input type="text" maxlength="240" required placeholder="Escribe un mensaje" autocomplete="off">
+        <span>Message</span>
+        <input type="text" maxlength="240" required placeholder="Write a message" autocomplete="off">
       </label>
-      <button type="submit">Enviar</button>
+      <button type="submit">Send</button>
     </form>
     <p class="room-chat__status" role="status"></p>`;
   const find = (sel) => container.querySelector(sel);
@@ -52,7 +52,7 @@ export function mountRoomChat(container, { request, game, room }) {
       row.dataset.id = message.id;
       row.classList.toggle('mine', message.mine);
       const author = document.createElement('strong');
-      author.textContent = message.mine ? 'Tú' : message.label;
+      author.textContent = message.mine ? 'You' : message.label;
       const text = document.createElement('span');
       text.textContent = message.text;
       row.append(author, text);
@@ -71,7 +71,7 @@ export function mountRoomChat(container, { request, game, room }) {
       if (!closed && errorSource === 'sync') say('');
     } catch (e) {
       if (!closed && errorSource !== 'send')
-        say(e.status ? e.message : 'Chat desconectado. Intentando reconectar…', 'sync');
+        say(e.status ? e.message : 'Chat disconnected. Trying to reconnect…', 'sync');
     } finally {
       if (!closed) timer = setTimeout(refresh, document.hidden ? 6000 : 1800);
     }
@@ -92,7 +92,7 @@ export function mountRoomChat(container, { request, game, room }) {
         log.scrollTop = log.scrollHeight;
       }
     } catch (e) {
-      if (!closed) say(e.status ? e.message : 'No se pudo confirmar el envío.', 'send');
+      if (!closed) say(e.status ? e.message : 'Could not confirm the message was sent.', 'send');
     } finally {
       sending = false;
       send.disabled = false;

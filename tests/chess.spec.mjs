@@ -43,18 +43,19 @@ const test = base.extend({
   ],
 });
 
-const board = (page) => page.getByRole('group', { name: 'Tablero de ajedrez' });
+const board = (page) => page.getByRole('group', { name: 'Chessboard' });
 const cell = (page, square) =>
   board(page).getByRole('button', { name: new RegExp(`^${square}:`, 'i') });
-const mode = (page) => page.getByRole('combobox', { name: 'Modo', exact: true });
-const startButton = (page) => page.getByRole('button', { name: 'Empezar partida', exact: true });
-const pieces = (page) => page.getByRole('combobox', { name: 'Estilo de piezas', exact: true });
-const maps = (page) => page.getByRole('combobox', { name: 'Estilo de tablero', exact: true });
+const unfold = (page) => page.getByRole('button', { name: 'Fight' }).click();
+const mode = (page) => page.getByRole('combobox', { name: 'Mode', exact: true });
+const startButton = (page) => page.getByRole('button', { name: 'Start game', exact: true });
+const pieces = (page) => page.getByRole('combobox', { name: 'Piece style', exact: true });
+const maps = (page) => page.getByRole('combobox', { name: 'Board style', exact: true });
 const timers = (page) => page.getByRole('timer');
 
 async function expectPawnMoved(page) {
-  await expect(cell(page, 'e2')).toHaveAccessibleName(/vac[ií]a/i);
-  await expect(cell(page, 'e4')).toHaveAccessibleName(/pe[oó]n.*blanc/i);
+  await expect(cell(page, 'e2')).toHaveAccessibleName(/empty/i);
+  await expect(cell(page, 'e4')).toHaveAccessibleName(/pawn.*white/i);
 }
 
 async function assertBoardLayout(page, minimumWidth) {
@@ -77,8 +78,9 @@ test('tablero común grande, controles utilizables y arte Clásico por defecto',
   isMobile,
 }) => {
   await page.goto(chessPath);
+  await unfold(page);
   await mode(page).selectOption({ label: '1 vs 1 local' });
-  await expect(pieces(page).locator('option:checked')).toHaveText('Clásico');
+  await expect(pieces(page).locator('option:checked')).toHaveText('Classic');
   await expect(maps(page)).toHaveValue('verde');
   await startButton(page).click();
   await expect(cell(page, 'e2')).toHaveCSS('background-image', 'none');
@@ -95,20 +97,21 @@ test('tablero común grande, controles utilizables y arte Clásico por defecto',
   }
 
   page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: 'Rendirse' }).click();
-  await page.getByRole('button', { name: 'Volver a la portada' }).click();
-  await page.getByRole('button', { name: 'Contra un amigo' }).click();
+  await page.getByRole('button', { name: 'Resign' }).click();
+  await page.getByRole('button', { name: 'Back to the title screen' }).click();
+  await page.getByRole('button', { name: 'Vs a friend' }).click();
   await expect(board(page)).toBeHidden();
-  await expect(page.getByRole('button', { name: /crear sala/i })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /create private room/i })).toBeEnabled();
   expect(
     await page
-      .getByRole('group', { name: 'Tablero de ajedrez', includeHidden: true })
+      .getByRole('group', { name: 'Chessboard', includeHidden: true })
       .evaluate((element, original) => element === original, originalBoard),
   ).toBe(true);
 });
 
 test('fondo negro y configuración de mapas aplicada al entrar a la partida', async ({ page }) => {
   await page.goto(chessPath);
+  await unfold(page);
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await mode(page).selectOption('pvp');
   for (const style of ['clasico', 'elfos', 'orcos', 'infierno']) {
@@ -119,6 +122,7 @@ test('fondo negro y configuración de mapas aplicada al entrar a la partida', as
     );
   }
   await page.reload();
+  await unfold(page);
   await expect(maps(page)).toHaveValue('infierno');
   await mode(page).selectOption('pvp');
   await startButton(page).click();
@@ -127,25 +131,27 @@ test('fondo negro y configuración de mapas aplicada al entrar a la partida', as
 
 test('la portada configura y la partida oculta los menús', async ({ page }) => {
   await page.goto(chessPath);
-  const ai = page.getByRole('button', { name: 'Contra la IA' });
-  const friend = page.getByRole('button', { name: 'Contra un amigo' });
+  await unfold(page);
+  const ai = page.getByRole('button', { name: 'Vs the AI' });
+  const friend = page.getByRole('button', { name: 'Vs a friend' });
   await expect(ai).toBeVisible();
   await expect(friend).toBeVisible();
   await expect(board(page)).toBeHidden();
   await friend.click();
-  await expect(page.getByRole('combobox', { name: 'Ritmo' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Time control' })).toBeVisible();
   await ai.click();
-  await expect(page.getByRole('combobox', { name: 'Tu color' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Your color' })).toBeVisible();
   await startButton(page).click();
   await expect(board(page)).toBeVisible();
   await expect(pieces(page)).toBeHidden();
   await expect(maps(page)).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Rendirse' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Chat de la partida' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Resign' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Game chat' })).toBeHidden();
 });
 
 test('el cartel se superpone al tablero y se puede ocultar para ver la última jugada', async ({ page }) => {
   await page.goto(chessPath);
+  await unfold(page);
   await mode(page).selectOption('pvp');
   await startButton(page).click();
   for (const square of ['f2', 'f3', 'e7', 'e5', 'g2', 'g4', 'd8', 'h4']) {
@@ -156,15 +162,16 @@ test('el cartel se superpone al tablero y se puede ocultar para ver la última j
   const overlay = await poster.boundingBox();
   const grid = await board(page).boundingBox();
   expect(overlay).toEqual(grid);
-  await poster.getByRole('button', { name: 'Ver tablero' }).click();
+  await poster.getByRole('button', { name: 'View board' }).click();
   await expect(poster).toBeHidden();
-  await expect(cell(page, 'h4')).toHaveAccessibleName(/dama.*negras/i);
+  await expect(cell(page, 'h4')).toHaveAccessibleName(/queen.*black/i);
   await expect(cell(page, 'h4')).toHaveClass(/\blast\b/);
   await expect(cell(page, 'd8')).toHaveClass(/\blast\b/);
 });
 
 test('local ignora un intento de mover hasta Empezar partida', async ({ page, isMobile }) => {
   await page.goto(chessPath);
+  await unfold(page);
   await mode(page).selectOption({ label: '1 vs 1 local' });
   await expect(startButton(page)).toBeVisible();
   await expect(board(page)).toBeHidden();
@@ -183,7 +190,7 @@ test('local ignora un intento de mover hasta Empezar partida', async ({ page, is
   await expectPawnMoved(page);
 });
 
-for (const aiMode of ['1 vs IA', 'IA vs IA']) {
+for (const aiMode of ['1 vs AI', 'AI vs AI']) {
   test(`${aiMode} no mueve antes de Empezar partida`, async ({ page }) => {
     await page.clock.install();
     await page.addInitScript(() => {
@@ -208,9 +215,10 @@ for (const aiMode of ['1 vs IA', 'IA vs IA']) {
       };
     });
     await page.goto(chessPath);
+    await unfold(page);
     await mode(page).selectOption({ label: aiMode });
-    if (aiMode === '1 vs IA') {
-      await page.getByRole('combobox', { name: 'Tu color' }).selectOption({ label: 'Negras' });
+    if (aiMode === '1 vs AI') {
+      await page.getByRole('combobox', { name: 'Your color' }).selectOption({ label: 'Black' });
     }
     await expect(startButton(page)).toBeVisible();
     await page.clock.runFor(4_000);
@@ -235,7 +243,7 @@ async function clickForRoom(page, control, path, status) {
   return (await response.json()).room;
 }
 
-const enter = (page) => page.getByRole('button', { name: /entrar a la partida/i });
+const enter = (page) => page.getByRole('button', { name: /join the game/i });
 
 test('una invitación online.html antigua termina en el tablero común conservando sala', async ({
   page,
@@ -265,13 +273,14 @@ for (const preset of ['', '3+2']) {
       const black = await blackContext.newPage();
       monitor(black);
       await white.goto(chessPath);
-      await mode(white).selectOption({ label: '1 vs 1 por enlace' });
+      await unfold(white);
+      await mode(white).selectOption({ label: '1 vs 1 by link' });
       await white
-        .getByRole('combobox', { name: 'Ritmo' })
-        .selectOption({ label: preset || 'Sin reloj' });
+        .getByRole('combobox', { name: 'Time control' })
+        .selectOption({ label: preset || 'No clock' });
       const created = await clickForRoom(
         white,
-        white.getByRole('button', { name: /crear sala/i }),
+        white.getByRole('button', { name: /create private room/i }),
         roomsPath,
         201,
       );
@@ -288,7 +297,7 @@ for (const preset of ['', '3+2']) {
       }
       await expect(board(white)).toBeHidden();
       const invite = await white
-        .getByRole('textbox', { name: /enlace para tu rival/i })
+        .getByRole('textbox', { name: /link for your opponent/i })
         .inputValue();
       expect(new URL(invite).searchParams.get('sala')).toBe(created.id);
       await black.goto(invite);
@@ -302,7 +311,7 @@ for (const preset of ['', '3+2']) {
       await expect(cell(white, 'e2')).toBeEnabled();
       await expect(cell(black, 'e7')).toBeDisabled();
       for (const tab of [white, black]) {
-        await expect(tab.getByRole('region', { name: 'Chat de la partida' })).toBeVisible();
+        await expect(tab.getByRole('region', { name: 'Game chat' })).toBeVisible();
         await expect(pieces(tab)).toBeHidden();
       }
       if (preset) {

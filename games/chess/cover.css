@@ -1,0 +1,186 @@
+/* Portada y menú inicial "Dungeon Chess". Solo afecta a la portada. */
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('assets/cover/PressStart2P.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+body:not(.in-match) {
+  min-height: 100vh;
+  background:
+    linear-gradient(to bottom, rgb(8 7 10 / 0%) 45%, rgb(8 7 10 / 70%) 100%),
+    url('assets/cover/dungeon-chess.jpg') center top / cover no-repeat fixed #0b0a0d;
+}
+
+.sc-fab {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+#chess-cover {
+  width: min(520px, 100%);
+  margin: min(34vh, 300px) auto 0;
+}
+
+#chess-cover:has(#cover-menu[hidden]) {
+  margin-top: min(52vh, 440px);
+}
+
+#cover-menu {
+  padding: 18px;
+  background: rgb(22 19 25 / 86%);
+  border: 4px solid #5b5560;
+  box-shadow:
+    inset 0 0 0 2px #1a1719,
+    0 0 0 4px #0b0a0d,
+    0 18px 40px rgb(0 0 0 / 55%);
+  animation: cover-unfold 260ms ease-out;
+}
+
+#fight {
+  display: block;
+  width: min(190px, 60%);
+  min-height: 0;
+  margin: 0 auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 65%));
+  animation: fight-pulse 1.8s ease-in-out infinite;
+}
+
+#fight img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+#chess-cover #fight:not(:disabled):hover {
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 65%)) brightness(1.15);
+  transform: scale(1.03);
+}
+
+@keyframes cover-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scaleY(0.96);
+  }
+}
+
+@keyframes fight-pulse {
+  50% {
+    filter: drop-shadow(0 10px 18px rgb(0 0 0 / 65%)) brightness(1.18);
+  }
+}
+#chess-cover .chess-cover-header {
+  border: 0;
+  padding: 0;
+}
+
+#chess-cover .cover-modes {
+  margin: 0 0 14px;
+}
+
+#chess-cover button,
+#chess-cover label,
+#chess-cover #invitation label {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.62rem;
+  line-height: 1.6;
+}
+
+#chess-cover select,
+#chess-cover input {
+  font-family: system-ui, sans-serif;
+  font-size: 0.95rem;
+}
+
+#chess-cover button,
+#chess-cover select,
+#chess-cover input {
+  background: #2a252d;
+  border: 2px solid #6d6573;
+  border-radius: 0;
+  color: #efe6d8;
+}
+
+#chess-cover .cover-modes button {
+  background: #1b171d;
+  padding: 14px 6px;
+}
+
+#chess-cover .cover-modes button[aria-pressed='true'] {
+  border-color: #f08a24;
+  background: #33241a;
+  color: #ffc47a;
+}
+
+#chess-cover .settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#chess-cover .settings > .actions {
+  display: contents;
+}
+
+#chess-cover .settings label {
+  color: #c9bfb0;
+  gap: 6px;
+}
+
+#chess-cover #btn-start,
+#chess-cover #enter {
+  width: 100%;
+  min-height: 52px;
+  background: #f08a24;
+  border-color: #ffc47a;
+  color: #20120a;
+  font-size: 0.75rem;
+}
+
+#chess-cover #local-controls,
+#chess-cover #lobby {
+  display: grid;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  body:not(.in-match) {
+    background:
+      linear-gradient(to bottom, rgb(11 10 13 / 0%) 0, rgb(11 10 13 / 0%) 38vw, #0b0a0d 56vw),
+      url('assets/cover/dungeon-chess.jpg') top center / 100% auto no-repeat #0b0a0d;
+  }
+  #chess-cover {
+    margin-top: 30vw;
+  }
+  #chess-cover:has(#cover-menu[hidden]) {
+    margin-top: 70vw;
+  }
+  #chess-cover .settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #chess-cover button,
+  #cover-menu,
+  #fight {
+    transition: none;
+    animation: none;
+  }
+}
