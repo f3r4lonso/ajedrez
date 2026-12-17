@@ -22,20 +22,20 @@ export function createRoomChat(db, { readBody, reply, RequestError, games }) {
 
   return async function handleRoomChat(req, res, path) {
     const route = /^\/api\/chat\/([a-z0-9-]{1,32})\/([A-Za-z0-9_-]{1,64})\/messages$/.exec(path);
-    if (!route) throw new RequestError(404, 'Ruta de chat no encontrada.');
+    if (!route) throw new RequestError(404, 'Chat route not found.');
     const [, game, room] = route;
     const authorize = games.get(game);
-    if (!authorize) throw new RequestError(404, 'El chat no está disponible para este juego.');
+    if (!authorize) throw new RequestError(404, 'Chat is not available for this game.');
     if (req.method !== 'POST' && req.method !== 'GET')
-      throw new RequestError(405, 'Método no permitido.');
+      throw new RequestError(405, 'Method not allowed.');
     const member = authorize(req, room);
     if (!member)
-      throw new RequestError(401, 'Solo los jugadores de esta sala pueden usar el chat.');
+      throw new RequestError(401, 'Only the players in this room can use the chat.');
 
     if (req.method === 'POST') {
       const { text } = await readBody(req);
       if (typeof text !== 'string' || /[\u0000-\u001f\u007f]/.test(text)) {
-        throw new RequestError(400, 'Escribe un mensaje de una sola línea.');
+        throw new RequestError(400, 'Write a single-line message.');
       }
       const clean = text.trim();
       if (!clean || clean.length > maxLength)
@@ -43,7 +43,7 @@ export function createRoomChat(db, { readBody, reply, RequestError, games }) {
       const now = Date.now(),
         previous = last.get(game, room, member.id);
       if (previous && now - previous.created < 1000)
-        throw new RequestError(429, 'Espera un segundo antes de enviar otro mensaje.');
+        throw new RequestError(429, 'Wait a second before sending another message.');
       insert.run(game, room, member.id, member.label, clean, now);
       prune.run(game, room, game, room, limit - 1);
     }

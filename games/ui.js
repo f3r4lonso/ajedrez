@@ -6,7 +6,7 @@ document.querySelectorAll('canvas').forEach((canvas, index) => {
     const title = document.title.split('|')[0].trim() || 'Juego';
     canvas.setAttribute(
       'aria-label',
-      index ? `${title}, tablero ${index + 1}` : `Tablero de ${title}`,
+      index ? `${title}, board ${index + 1}` : `${title} board`,
     );
   }
 });

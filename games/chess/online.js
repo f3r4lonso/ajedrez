@@ -20,7 +20,7 @@ function stored(key) {
 }
 
 function connectionError(error) {
-  return error.status ? error.message : 'No se pudo conectar al servidor.';
+  return error.status ? error.message : 'Could not connect to the server.';
 }
 
 export function mountOnline(board, initialId, onStart, lockModes) {
@@ -76,7 +76,7 @@ export function mountOnline(board, initialId, onStart, lockModes) {
         return null;
       });
       if (!response.ok || !json) {
-        const error = new Error(json?.error || 'No se encontró el servidor de Ajedrez online.');
+        const error = new Error(json?.error || 'Online chess server not found.');
         error.status = response.status;
         error.body = json;
         throw error;
@@ -154,14 +154,14 @@ export function mountOnline(board, initialId, onStart, lockModes) {
     if (room.result) {
       const { winner, reason } = room.result;
       showResult(winner ? (winner === room.color ? 'victory' : 'defeat') : null);
-      say(`${winner ? `Ganan ${colorNames[winner].toLowerCase()}` : 'Tablas'}: ${reason}.`);
+      say(`${winner ? `${colorNames[winner]} wins` : 'Draw'}: ${reason}.`);
     } else if (offline) {
-      say('Se perdió la conexión. Intentando recuperar la partida…');
+      say('Connection lost. Trying to recover the game…');
     } else if (!room.ready) {
-      say('Eres Blancas. Comparte el enlace; la partida empieza cuando entre tu rival.');
+      say('You are White. Share the link; the game starts when your opponent joins.');
     } else {
-      const turnText = room.turn === room.color ? 'Es tu turno.' : `Turno de ${colorNames[room.turn]}.`;
-      say(`Eres ${colorNames[room.color]}. ${turnText}${room.last ? ` Última jugada: ${room.last.san}.` : ''}`);
+      const turnText = room.turn === room.color ? 'Your turn.' : `${colorNames[room.turn]} to move.`;
+      say(`You are ${colorNames[room.color]}. ${turnText}${room.last ? ` Last move: ${room.last.san}.` : ''}`);
     }
   }
 
@@ -202,7 +202,7 @@ export function mountOnline(board, initialId, onStart, lockModes) {
       try {
         localStorage.setItem(key(data.room.id), player);
       } catch {
-        showError('Tu navegador no permite guardar el asiento. Mantén esta pestaña abierta.');
+        showError('Your browser cannot store your seat. Keep this tab open.');
       }
     }
     const invite = new URL('index.html', location.href);
@@ -256,7 +256,7 @@ export function mountOnline(board, initialId, onStart, lockModes) {
         return;
       }
       showError(error.status ? error.message :
-        'No se pudo confirmar la acción. Comprueba el tablero antes de repetirla.');
+        'Could not confirm the action. Check the board before repeating it.');
       if (!error.status && sequence > lastSuccess) offline = true;
       void sync();
     } finally {
@@ -288,18 +288,18 @@ export function mountOnline(board, initialId, onStart, lockModes) {
   }
 
   listen($('resign'), 'click', () => {
-    if (!busy && !offline && room?.ready && !room.result && window.confirm('¿Quieres rendirte y finalizar la partida?'))
+    if (!busy && !offline && room?.ready && !room.result && window.confirm('Do you want to resign and end the game?'))
       void action('resign', {});
   });
   listen($('copy'), 'click', async () => {
     const link = $('invite-link');
     try {
       await navigator.clipboard.writeText(link.value);
-      $('copy').textContent = 'Enlace copiado';
+      $('copy').textContent = 'Link copied';
     } catch {
       link.focus();
       link.select();
-      showError('Copia el enlace seleccionado y envíaselo a tu rival.');
+      showError('Copy the selected link and send it to your opponent.');
     }
   });
   listen(mute, 'click', () => {
@@ -344,17 +344,17 @@ export function mountOnline(board, initialId, onStart, lockModes) {
   async function init() {
     board.onChoose(() => {});
     $('lobby').hidden = false;
-    $('copy').textContent = 'Copiar enlace';
+    $('copy').textContent = 'Copy link';
     $('time-control-label').hidden = initialId !== null;
-    enter.textContent = initialId ? 'Entrar a la partida' : 'Crear sala privada';
+    enter.textContent = initialId ? 'Join the game' : 'Create private room';
     enter.disabled = true;
     if (initialId !== null && !/^[\w-]{16}$/.test(initialId)) {
-      say('El enlace de invitación no es válido.');
+      say('The invitation link is not valid.');
       return;
     }
     const credential = initialId && stored(key(initialId));
     if (credential) {
-      say('Recuperando tu asiento…');
+      say('Recovering your seat…');
       lockModes(true);
       try {
         const sequence = ++requestNumber;
@@ -363,12 +363,12 @@ export function mountOnline(board, initialId, onStart, lockModes) {
       } catch (error) {
         lockModes(false);
         if (error.status !== 401) {
-          say('No se pudo recuperar el asiento.');
+          say('Could not recover your seat.');
           showError(connectionError(error));
           enter.hidden = true;
           const retry = document.createElement('a');
           retry.href = location.href;
-          retry.textContent = 'Reintentar';
+          retry.textContent = 'Retry';
           $('lobby').append(retry);
           events.signal.addEventListener('abort', () => {
             retry.remove();
@@ -378,8 +378,8 @@ export function mountOnline(board, initialId, onStart, lockModes) {
         }
       }
     }
-    say(initialId ? 'Te invitaron a jugar. Entra para ocupar el asiento de Negras.' :
-      'Crea una sala y envía el enlace a tu rival.');
+    say(initialId ? 'You were invited to play. Join to take the Black seat.' :
+      'Create a room and send the link to your opponent.');
     enter.disabled = false;
   }
 

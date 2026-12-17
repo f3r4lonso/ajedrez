@@ -2,9 +2,9 @@ import { mountBoardArt } from './board-art.js';
 import { mountPieceArt } from './piece-art.js';
 
 const $ = (id) => document.getElementById(id);
-export const colorNames = { w: 'Blancas', b: 'Negras' };
+export const colorNames = { w: 'White', b: 'Black' };
 const glyphs = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-const pieceNames = { k: 'Rey', q: 'Dama', r: 'Torre', b: 'Alfil', n: 'Caballo', p: 'Peón' };
+const pieceNames = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' };
 const FILES = 'abcdefgh';
 const RANKS = '87654321';
 const RESULT_ART = {
@@ -28,7 +28,7 @@ export function showResult(outcome) {
   // Repeated online updates must not reopen an already dismissed result.
   if (image.src === RESULT_ART[outcome]) return;
   image.src = RESULT_ART[outcome];
-  image.alt = outcome === 'victory' ? 'Victoria' : 'Derrota';
+  image.alt = outcome === 'victory' ? 'Victory' : 'Defeat';
   poster.hidden = false;
 }
 
@@ -178,9 +178,9 @@ export function mountBoard() {
       button.classList.toggle('target', isTarget);
       button.classList.toggle('castle-target', castleTargets.has(square));
       button.classList.toggle('checked', square === checked);
-      const label = p ? `${pieceNames[p.type]} (${colorNames[p.color]})` : 'vacía';
-      const detail = canCastle ? ', enroque disponible' : square === checked ? ', en jaque' : '';
-      button.setAttribute('aria-label', `${square}: ${label}${detail}${isTarget ? ', destino legal' : ''}`);
+      const label = p ? `${pieceNames[p.type]} (${colorNames[p.color]})` : 'empty';
+      const detail = canCastle ? ', castling available' : square === checked ? ', in check' : '';
+      button.setAttribute('aria-label', `${square}: ${label}${detail}${isTarget ? ', legal destination' : ''}`);
       button.setAttribute('aria-pressed', String(square === selected));
       button.setAttribute('aria-disabled', String(!playable || (!selected && p?.color !== turn)));
     }

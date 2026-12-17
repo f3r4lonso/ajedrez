@@ -42,7 +42,7 @@
     const clean =
       String(name || '')
         .trim()
-        .slice(0, 14) || 'Anonimo';
+        .slice(0, 14) || 'Anonymous';
     const entry = {
       name: clean,
       score: Math.max(0, Math.round(score)),
@@ -102,13 +102,13 @@
     const wrap = document.createElement('div');
     if (!rows.length) {
       wrap.className = 'sc-empty';
-      wrap.textContent = 'Aun no hay puntajes. Se el primero.';
+      wrap.textContent = 'No scores yet. Be the first.';
       return wrap;
     }
     const t = document.createElement('table');
     t.className = 'sc-table';
     t.innerHTML =
-      '<thead><tr><th>#</th><th style="text-align:left">Jugador</th><th style="text-align:right">Puntos</th><th></th></tr></thead>';
+      '<thead><tr><th>#</th><th style="text-align:left">Player</th><th style="text-align:right">Points</th><th></th></tr></thead>';
     const tb = document.createElement('tbody');
     rows.forEach((e, i) => {
       const tr = document.createElement('tr');
@@ -144,7 +144,7 @@
     box.className = 'sc-box';
     const info = document.createElement('div');
     info.className = 'sc-score';
-    info.innerHTML = 'Tu puntaje: <b></b>';
+    info.innerHTML = 'Your score: <b></b>';
     info.querySelector('b').textContent = Math.round(score);
     box.appendChild(info);
 
@@ -153,12 +153,12 @@
     const input = document.createElement('input');
     input.type = 'text';
     input.maxLength = 14;
-    input.placeholder = 'Tu nombre';
+    input.placeholder = 'Your name';
     input.value = safeGet(NAME_KEY) || '';
-    input.setAttribute('aria-label', 'Tu nombre');
+    input.setAttribute('aria-label', 'Your name');
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = 'Guardar';
+    btn.textContent = 'Save';
     form.append(input, btn);
     box.appendChild(form);
 
@@ -172,7 +172,7 @@
       saved = true;
       const entry = add(game, input.value, score, note);
       form.remove();
-      info.innerHTML = 'Guardado. Tu puntaje: <b></b>';
+      info.innerHTML = 'Saved. Your score: <b></b>';
       info.querySelector('b').textContent = entry.score;
       holder.innerHTML = '';
       holder.appendChild(table(game, entry, 5));
@@ -206,10 +206,10 @@
       const actions = document.createElement('div');
       actions.className = 'sc-actions';
       const close = document.createElement('button');
-      close.textContent = 'Cerrar';
+      close.textContent = 'Close';
       close.addEventListener('click', () => modal.classList.remove('show'));
       const reset = document.createElement('button');
-      reset.textContent = 'Borrar';
+      reset.textContent = 'Clear';
       reset.addEventListener('click', () => {
         if (window.confirm('Borrar todos los puntajes de este juego en este dispositivo?')) {
           clear(game);

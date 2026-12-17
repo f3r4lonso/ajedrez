@@ -12,7 +12,7 @@ let boardView;
 //   fallbackDepth: profundidad del minimax interno si Stockfish no esta disponible.
 const AI_LEVELS = {
   novice: {
-    label: 'Novato',
+    label: 'Novice',
     skill: 0,
     elo: null,
     depth: 1,
@@ -21,7 +21,7 @@ const AI_LEVELS = {
     fallbackDepth: 1,
   },
   intermediate: {
-    label: 'Intermedio',
+    label: 'Intermediate',
     skill: 20,
     elo: 1600,
     depth: 0,
@@ -30,7 +30,7 @@ const AI_LEVELS = {
     fallbackDepth: 2,
   },
   advanced: {
-    label: 'Avanzado',
+    label: 'Advanced',
     skill: 20,
     elo: 2200,
     depth: 0,
@@ -39,7 +39,7 @@ const AI_LEVELS = {
     fallbackDepth: 2,
   },
   pro: {
-    label: 'Profesional',
+    label: 'Professional',
     skill: 20,
     elo: null,
     depth: 0,
@@ -998,7 +998,7 @@ function scheduleAI() {
       selected = null;
     } else {
       const checked = kingInCheck(turn);
-      endGame(checked ? opponent(turn) : null, checked ? 'Jaque mate.' : 'Tablas por ahogado.');
+      endGame(checked ? opponent(turn) : null, checked ? 'Checkmate.' : 'Draw by stalemate.');
     }
 
     aiThinking = false;
@@ -1071,9 +1071,9 @@ function updateTurnUI() {
   if (!started) say('');
   else if (gameOver) say(resultMessage);
   else {
-    const thinking = aiThinking ? ` · IA (${AI_LEVELS[aiLevel].label}) pensando…` : '';
-    const fallback = sfFailed && mode !== 'pvp' ? ' · Motor de respaldo' : '';
-    say(`Turno: ${colorNames[turn]}${thinking}${fallback}`);
+    const thinking = aiThinking ? ` · AI (${AI_LEVELS[aiLevel].label}) thinking…` : '';
+    const fallback = sfFailed && mode !== 'pvp' ? ' · Fallback engine' : '';
+    say(`Turn: ${colorNames[turn]}${thinking}${fallback}`);
   }
 }
 
@@ -1100,21 +1100,21 @@ function checkEnd() {
 
   if (!hasAnyLegalMove(turn)) {
     const checked = kingInCheck(turn);
-    endGame(checked ? opponent(turn) : null, checked ? 'Jaque mate.' : 'Tablas por ahogado.');
+    endGame(checked ? opponent(turn) : null, checked ? 'Checkmate.' : 'Draw by stalemate.');
     return;
   }
 
   if (insufficientMaterial()) {
-    endGame(null, 'Tablas por material insuficiente.');
+    endGame(null, 'Draw by insufficient material.');
     return;
   }
   if (halfmoveClock >= 100) {
-    endGame(null, 'Tablas por la regla de 50 movimientos.');
+    endGame(null, 'Draw by the fifty-move rule.');
     return;
   }
   const key = positionKey();
   positionCounts[key] = (positionCounts[key] || 0) + 1;
-  if (positionCounts[key] >= 3) endGame(null, 'Tablas por triple repeticion.');
+  if (positionCounts[key] >= 3) endGame(null, 'Draw by threefold repetition.');
 }
 
 function positionKey() {
@@ -1150,11 +1150,11 @@ function resultOutcome(winner) {
   return winner === 'w' ? 'victory' : 'defeat';
 }
 
-function endGame(winner, reason = 'Fin de la partida.') {
+function endGame(winner, reason = 'Game over.') {
   gameOver = true;
   stopAI();
   playSound('gameover');
-  resultMessage = `${winner ? `¡Ganan las ${colorNames[winner].toLowerCase()}!` : 'Tablas.'} ${reason}`;
+  resultMessage = `${winner ? `${colorNames[winner]} wins!` : 'Draw.'} ${reason}`;
   showResult(resultOutcome(winner));
   updateTurnUI();
   recordScore(winner);
@@ -1165,7 +1165,7 @@ function recordScore(winner) {
   if (!window.Scores || mode === 'eve') return;
   if (mode === 'pve' && winner && winner !== playerColor) return;
   const pts = winner ? WIN_POINTS + CAPTURE_POINTS * captured[winner] : DRAW_POINTS;
-  const note = mode === 'pve' ? 'vs IA' : '1 vs 1';
+  const note = mode === 'pve' ? 'vs AI' : '1 vs 1';
   const score = $('chess-score');
   window.Scores.showResult('chess', pts, note, score);
   score.hidden = false;
@@ -1211,9 +1211,9 @@ export function mountLocal(view, onStart, onReturn) {
     $('btn-start').focus();
   });
   $('local-resign').addEventListener('click', () => {
-    if (!active || !started || gameOver || !window.confirm('¿Quieres finalizar la partida?')) return;
+    if (!active || !started || gameOver || !window.confirm('Do you want to end the game?')) return;
     const resigned = mode === 'pve' ? playerColor : turn;
-    endGame(mode === 'eve' ? null : opponent(resigned), 'Abandono.');
+    endGame(mode === 'eve' ? null : opponent(resigned), 'Resignation.');
   });
   colorSel.addEventListener('change', prepare);
   speedSel.addEventListener('change', () => {
