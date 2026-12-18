@@ -33,6 +33,23 @@ export function showResult(outcome) {
   poster.hidden = false;
 }
 
+const START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+
+// Pieces missing from the board for one color. A promotion adds an extra
+// piece, so it is credited against the pawn that disappeared.
+function lostPieces(pieces, color) {
+  const have = { p: 0, n: 0, b: 0, r: 0, q: 0 };
+  for (const piece of pieces.values()) if (piece.color === color && piece.type !== 'k') have[piece.type]++;
+  const promoted = [...'nbrq'].reduce((sum, type) => sum + Math.max(0, have[type] - START_COUNT[type]), 0);
+  const lost = {};
+  for (const type of 'pnbrq') lost[type] = Math.max(0, START_COUNT[type] - have[type]);
+  lost.p = Math.max(0, lost.p - promoted);
+  return lost;
+}
+
+const materialValue = (lost) => Object.entries(lost).reduce((sum, [type, n]) => sum + VALUE[type] * n, 0);
+
 export function fenPieces(fen) {
   const pieces = new Map();
   fen.split(' ')[0].split('/').forEach((row, r) => {
@@ -73,6 +90,60 @@ export function mountBoard() {
     if (pending) paintPromotion();
   });
   for (const url of Object.values(RESULT_ART)) new Image().src = url;
+
+  // Appearance: the dialog mirrors the (hidden) title-screen selects, which keep
+  // owning the stored preference and the art loading.
+  for (const [copyId, sourceId] of [['appearance-pieces', 'piece-style'], ['appearance-board', 'board-style']]) {
+    const copy = $(copyId);
+    const source = $(sourceId);
+    copy.replaceChildren(...[...source.options].map((o) => new Option(o.textContent, o.value)));
+    copy.addEventListener('change', () => {
+      source.value = copy.value;
+      source.dispatchEvent(new Event('change'));
+    });
+  }
+  $('open-appearance').addEventListener('click', () => {
+    $('appearance-pieces').value = $('piece-style').value;
+    $('appearance-board').value = $('board-style').value;
+    $('appearance').showModal();
+  });
+
+  const capturedKeys = { w: '', b: '' };
+  function paintCaptured(pieces) {
+    const lost = { w: lostPieces(pieces, 'w'), b: lostPieces(pieces, 'b') };
+    const lead = materialValue(lost.b) - materialValue(lost.w);
+    for (const taker of ['w', 'b']) {
+      const victim = taker === 'w' ? 'b' : 'w';
+      const group = $(`captured-by-${taker}`);
+      const names = [];
+      const sprites = [];
+      for (const type of 'qrbnp') {
+        const count = lost[victim][type];
+        if (count) names.push(`${count} ${pieceNames[type]}${count > 1 ? 's' : ''}`);
+        for (let i = 0; i < count; i++) sprites.push(type);
+      }
+      group.setAttribute('aria-label', `Captured by ${colorNames[taker]}: ${names.join(', ') || 'nothing'}`);
+      const advantage = (taker === 'w' ? lead : -lead);
+      group.querySelector('.cap-adv').textContent = advantage > 0 ? `+${advantage}` : '';
+      const key = sprites.map((type) => `${type}${pieceImage(victim, type)?.src ?? ''}`).join('|');
+      if (key === capturedKeys[taker]) continue;
+      capturedKeys[taker] = key;
+      group.querySelector('.cap-list').replaceChildren(...sprites.map((type) => {
+        const art = pieceImage(victim, type);
+        if (!art) {
+          const glyph = document.createElement('span');
+          glyph.textContent = glyphs[type];
+          glyph.className = victim === 'w' ? 'piece-white' : '';
+          return glyph;
+        }
+        const image = document.createElement('img');
+        image.src = art.src;
+        image.alt = '';
+        image.draggable = false;
+        return image;
+      }));
+    }
+  }
 
   function makeArt() {
     const piece = document.createElement('span');
@@ -185,6 +256,7 @@ export function mountBoard() {
       button.setAttribute('aria-pressed', String(square === selected));
       button.setAttribute('aria-disabled', String(!playable || (!selected && p?.color !== turn)));
     }
+    paintCaptured(pieces);
   }
 
   function paintPromotion() {

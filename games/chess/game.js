@@ -94,9 +94,53 @@ export function initAudio() {
   if (audioCtx.state === 'suspended') void audioCtx.resume().catch(() => {});
 }
 
+let noiseBuffer;
+
+// One wooden knock: a filtered noise burst (the click) plus a short low body.
+function woodKnock(at, level, pitch) {
+  if (!noiseBuffer) {
+    const length = Math.floor(audioCtx.sampleRate * 0.12);
+    noiseBuffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const click = audioCtx.createBufferSource();
+  click.buffer = noiseBuffer;
+  const band = audioCtx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.frequency.value = pitch * 9;
+  band.Q.value = 1.4;
+  const clickGain = audioCtx.createGain();
+  clickGain.gain.setValueAtTime(level, at);
+  clickGain.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+  click.connect(band);
+  band.connect(clickGain);
+  clickGain.connect(audioCtx.destination);
+  click.start(at);
+  click.stop(at + 0.06);
+
+  const body = audioCtx.createOscillator();
+  const bodyGain = audioCtx.createGain();
+  body.type = 'sine';
+  body.frequency.setValueAtTime(pitch, at);
+  body.frequency.exponentialRampToValueAtTime(pitch * 0.5, at + 0.09);
+  bodyGain.gain.setValueAtTime(level * 0.9, at);
+  bodyGain.gain.exponentialRampToValueAtTime(0.001, at + 0.11);
+  body.connect(bodyGain);
+  bodyGain.connect(audioCtx.destination);
+  body.start(at);
+  body.stop(at + 0.12);
+}
+
 export function playSound(type) {
   if (!audioCtx || audioCtx.state !== 'running' || document.hidden) return;
   const t = audioCtx.currentTime;
+  if (type === 'capture') {
+    // The captured piece gets knocked aside, then the moving piece lands on the board.
+    woodKnock(t, 0.32, 150 + Math.random() * 20);
+    woodKnock(t + 0.055, 0.5, 190 + Math.random() * 25);
+    return;
+  }
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
   osc.connect(gain);

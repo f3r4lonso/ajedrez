@@ -22,7 +22,7 @@ body:has(#cover-menu:not([hidden])) {
 
 main { width: 100%; }
 
-#cover-menu, #promotion, #chess-chat, #chess-score {
+#cover-menu, #promotion, #appearance, #chess-chat, #chess-score {
   border: clamp(17px, 4vw, 36px) solid transparent;
   border-image: url('assets/ui/frame.webp') 65 fill / 1 stretch;
   padding: clamp(8px, 2vw, 18px);
@@ -118,7 +118,7 @@ main button:not(.square):disabled {
 #board-panel .actions { justify-content: center; }
 .board-stage {
   margin: auto;
-  width: min(100%, max(68svh, 100svh - 154px));
+  width: min(100%, max(68svh, 100svh - 214px));
   box-shadow: 0 0 0 3px #241a15, 0 0 0 5px var(--bronze), 0 10px 32px 5px #000c;
 }
 #chessboard { border-color: #f2ce88; }
@@ -157,3 +157,66 @@ main button:not(.square):disabled {
   #promotion-options { display: grid; grid-template-columns: 1fr 1fr; }
   #chess-clock { gap: 5px; font-size: .88rem; }
 }
+
+/* Captured pieces: beside the board on wide screens, under it on narrow ones. */
+.board-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+#captured {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cap-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 8px;
+  background: #0c101bdd;
+  border: 1px solid var(--bronze);
+}
+.cap-group h3 {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--gold);
+  font: 700 .8rem Georgia, serif;
+}
+.cap-list {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cap-list img {
+  width: 40px;
+  height: 40px;
+  margin-right: -14px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.cap-list span { font-size: 1.4rem; line-height: 40px; margin-right: -3px; }
+.cap-adv { margin-left: auto; color: #ffce76; font: 700 .85rem system-ui, sans-serif; }
+
+@media (min-width: 820px) {
+  main:has(#play-area:not([hidden])) { max-width: 1000px; }
+  .board-row { grid-template-columns: minmax(0, 1fr) 132px; gap: 14px; }
+  #captured { grid-template-columns: 1fr; align-content: space-between; }
+  .cap-group { min-height: 0; flex: 1; }
+}
+@media (min-width: 980px) {
+  main:has(#chess-chat:not([hidden])) { max-width: 1280px; }
+  #play-area:has(#chess-chat:not([hidden])) { grid-template-columns: minmax(0, 860px) minmax(245px, 1fr); }
+}
+
+#appearance form { display: grid; gap: 12px; min-width: min(300px, 70vw); }
+#appearance h2 { margin: 0; color: var(--gold); font: bold 1.4rem Georgia, serif; text-align: center; }
+#appearance label { display: grid; gap: 4px; color: #edcc91; font: 600 .9rem system-ui, sans-serif; }
+#appearance::backdrop { background: #000a; }
+
+#appearance-controls, #board-panel .actions.below { margin-top: 8px; }

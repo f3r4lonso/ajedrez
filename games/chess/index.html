@@ -122,12 +122,29 @@
             <button id="mute-clock" type="button" aria-pressed="false">Mute tick</button>
           </div>
           <p id="board-help" class="board-help">Choose a piece and its destination. With the keyboard, use the arrow keys and press Enter or Space.</p>
-          <div class="board-stage">
-            <div id="chessboard" role="group" aria-label="Chessboard" aria-describedby="board-help"></div>
-            <div id="chess-result" hidden>
-              <img id="result-art" class="result-art" alt="" />
-              <button id="dismiss-result" type="button">View board</button>
+          <div class="board-row">
+            <div class="board-stage">
+              <div id="chessboard" role="group" aria-label="Chessboard" aria-describedby="board-help"></div>
+              <div id="chess-result" hidden>
+                <img id="result-art" class="result-art" alt="" />
+                <button id="dismiss-result" type="button">View board</button>
+              </div>
             </div>
+            <section id="captured" aria-label="Captured pieces">
+              <div id="captured-by-b" class="cap-group" role="group">
+                <h3>Black captured</h3>
+                <div class="cap-list" aria-hidden="true"></div>
+                <span class="cap-adv" aria-hidden="true"></span>
+              </div>
+              <div id="captured-by-w" class="cap-group" role="group">
+                <h3>White captured</h3>
+                <div class="cap-list" aria-hidden="true"></div>
+                <span class="cap-adv" aria-hidden="true"></span>
+              </div>
+            </section>
+          </div>
+          <div class="actions below" id="appearance-controls">
+            <button id="open-appearance" type="button" aria-haspopup="dialog">Appearance</button>
           </div>
           <div class="actions below" id="online-controls" hidden>
             <button id="resign" type="button">Resign</button>
@@ -141,6 +158,18 @@
         </div>
         <section id="chess-chat" class="room-chat" aria-label="Game chat" hidden></section>
       </div>
+      <dialog id="appearance" aria-labelledby="appearance-title">
+        <form method="dialog">
+          <h2 id="appearance-title">Appearance</h2>
+          <label>Pieces
+            <select id="appearance-pieces"></select>
+          </label>
+          <label>Board
+            <select id="appearance-board"></select>
+          </label>
+          <button id="close-appearance" type="submit">Done</button>
+        </form>
+      </dialog>
       <dialog id="promotion" aria-labelledby="promotion-title">
         <h2 id="promotion-title">Promote pawn</h2>
         <div id="promotion-options" class="actions"></div>

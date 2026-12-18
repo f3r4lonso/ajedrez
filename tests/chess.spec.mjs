@@ -374,3 +374,77 @@ for (const preset of ['', '3+2']) {
     }
   });
 }
+
+async function startLocalPvp(page) {
+  await page.goto(chessPath);
+  await unfold(page);
+  await mode(page).selectOption('pvp');
+  await startButton(page).click();
+}
+
+async function playMoves(page, squares) {
+  for (const square of squares) await cell(page, square).click();
+}
+
+test('las piezas comidas aparecen junto al tablero de quien las capturó', async ({ page }) => {
+  await startLocalPvp(page);
+  const byWhite = page.getByRole('group', { name: /^Captured by White/ });
+  const byBlack = page.getByRole('group', { name: /^Captured by Black/ });
+  await expect(byWhite).toHaveAccessibleName('Captured by White: nothing');
+  await playMoves(page, ['e2', 'e4', 'd7', 'd5', 'e4', 'd5', 'd8', 'd5']);
+  await expect(byWhite).toHaveAccessibleName('Captured by White: 1 Pawn');
+  await expect(byBlack).toHaveAccessibleName('Captured by Black: 1 Pawn');
+  await expect(byWhite.locator('.cap-list img')).toHaveCount(1);
+  await expect(byWhite.locator('.cap-adv')).toHaveText('');
+  const tray = await page.locator('#captured').boundingBox();
+  const grid = await board(page).boundingBox();
+  const { width } = page.viewportSize();
+  if (width >= 820) expect(tray.x).toBeGreaterThanOrEqual(grid.x + grid.width - 1);
+  else expect(tray.y).toBeGreaterThanOrEqual(grid.y + grid.height - 1);
+});
+
+test('piezas y tablero se cambian desde la partida sin perderla', async ({ page }) => {
+  await startLocalPvp(page);
+  await playMoves(page, ['e2', 'e4']);
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Appearance' });
+  await dialog.getByRole('combobox', { name: 'Pieces' }).selectOption('clasico');
+  await dialog.getByRole('combobox', { name: 'Board' }).selectOption('crypt');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(cell(page, 'e4').locator('img')).toHaveAttribute('src', /\/pieces\/clasico\/wp\.png$/);
+  await expect(cell(page, 'e4')).toHaveCSS('background-image', /boards\/crypt\/board\.webp/);
+  await expect(cell(page, 'e4')).toHaveAccessibleName(/pawn.*white/i);
+  expect(await page.evaluate(() => localStorage.getItem('sma_chess_piece_style'))).toBe('clasico');
+});
+
+test('capturar suena a madera: dos golpes de ruido y ningún tono cuadrado', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__sfx = { noise: 0, square: 0 };
+    const param = () => ({
+      setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, value: 0,
+    });
+    const node = (kind) => ({
+      connect() {}, stop() {}, frequency: param(), gain: param(), Q: param(), type: '',
+      start() { if (kind === 'noise') window.__sfx.noise++; },
+      set oscType(v) { if (v === 'square') window.__sfx.square++; },
+    });
+    window.AudioContext = class {
+      constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; }
+      resume() { return Promise.resolve(); }
+      createOscillator() {
+        const osc = node('osc');
+        return new Proxy(osc, { set(target, key, value) { if (key === 'type' && value === 'square') window.__sfx.square++; target[key] = value; return true; } });
+      }
+      createGain() { return node('gain'); }
+      createBufferSource() { return node('noise'); }
+      createBiquadFilter() { return node('filter'); }
+      createBuffer(_c, length) { return { getChannelData: () => new Float32Array(length) }; }
+    };
+  });
+  await startLocalPvp(page);
+  await playMoves(page, ['e2', 'e4', 'd7', 'd5']);
+  expect(await page.evaluate(() => window.__sfx.noise)).toBe(0);
+  await playMoves(page, ['e4', 'd5']);
+  expect(await page.evaluate(() => window.__sfx)).toEqual({ noise: 2, square: 0 });
+});
