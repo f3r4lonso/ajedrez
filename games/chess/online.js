@@ -153,7 +153,7 @@ export function mountOnline(board, initialId, onStart, lockModes) {
     $('fresh').hidden = !room.result;
     if (room.result) {
       const { winner, reason } = room.result;
-      showResult(winner ? (winner === room.color ? 'victory' : 'defeat') : null);
+      showResult(winner ? (winner === room.color ? 'victory' : 'defeat') : 'draw');
       say(`${winner ? `${colorNames[winner]} wins` : 'Draw'}: ${reason}.`);
     } else if (offline) {
       say('Connection lost. Trying to recover the game…');

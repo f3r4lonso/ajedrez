@@ -46,7 +46,7 @@ const test = base.extend({
 const board = (page) => page.getByRole('group', { name: 'Chessboard' });
 const cell = (page, square) =>
   board(page).getByRole('button', { name: new RegExp(`^${square}:`, 'i') });
-const unfold = (page) => page.getByRole('button', { name: 'Fight' }).click();
+const unfold = (page) => page.getByRole('button', { name: 'Play chess', exact: true }).click();
 const mode = (page) => page.getByRole('combobox', { name: 'Mode', exact: true });
 const startButton = (page) => page.getByRole('button', { name: 'Start game', exact: true });
 const pieces = (page) => page.getByRole('combobox', { name: 'Piece style', exact: true });
@@ -73,19 +73,19 @@ async function assertBoardLayout(page, minimumWidth) {
   }
 }
 
-test('tablero común grande, controles utilizables y arte Clásico por defecto', async ({
+test('tablero común grande, controles utilizables y arte Dungeon por defecto', async ({
   page,
   isMobile,
 }) => {
   await page.goto(chessPath);
   await unfold(page);
   await mode(page).selectOption({ label: '1 vs 1 local' });
-  await expect(pieces(page).locator('option:checked')).toHaveText('Classic');
-  await expect(maps(page)).toHaveValue('verde');
+  await expect(pieces(page).locator('option:checked')).toHaveText('Dungeon');
+  await expect(maps(page)).toHaveValue('dungeon');
   await startButton(page).click();
-  await expect(cell(page, 'e2')).toHaveCSS('background-image', 'none');
+  await expect(cell(page, 'e2')).toHaveCSS('background-image', /boards\/dungeon\/board\.webp/);
   const sprite = cell(page, 'e2').locator('img');
-  await expect(sprite).toHaveAttribute('src', /\/pieces\/clasico\/wp\.png$/);
+  await expect(sprite).toHaveAttribute('src', /\/pieces\/dungeon\/wp\.png$/);
   await expect.poll(() => sprite.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   await assertBoardLayout(page, isMobile ? page.viewportSize().width - 48 : 541);
 
@@ -114,7 +114,7 @@ test('fondo negro y configuración de mapas aplicada al entrar a la partida', as
   await unfold(page);
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await mode(page).selectOption('pvp');
-  for (const style of ['clasico', 'elfos', 'orcos', 'infierno']) {
+  for (const style of ['crypt', 'frost', 'magma', 'clasico', 'elfos', 'orcos', 'infierno']) {
     await maps(page).selectOption(style);
     await expect(page.locator('[data-square="e2"]')).toHaveCSS(
       'background-image',
@@ -147,6 +147,23 @@ test('la portada configura y la partida oculta los menús', async ({ page }) => 
   await expect(maps(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Resign' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Game chat' })).toBeHidden();
+});
+
+test('las tablas por repetición muestran el cartel Draw', async ({ page }) => {
+  await page.goto(chessPath);
+  await unfold(page);
+  await mode(page).selectOption('pvp');
+  await startButton(page).click();
+  for (const square of ['g1', 'f3', 'g8', 'f6']) {
+    await cell(page, square).click();
+  }
+  for (let round = 0; round < 2; round++) {
+    for (const square of ['f3', 'g1', 'f6', 'g8', 'g1', 'f3', 'g8', 'f6']) {
+      await cell(page, square).click();
+    }
+  }
+  await expect(page.getByRole('img', { name: 'Draw' })).toBeVisible();
+  await expect.poll(() => page.locator('#result-art').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 });
 
 test('el cartel se superpone al tablero y se puede ocultar para ver la última jugada', async ({ page }) => {

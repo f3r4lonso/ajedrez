@@ -1143,7 +1143,7 @@ function insufficientMaterial() {
 }
 
 function resultOutcome(winner) {
-  if (!winner) return null;
+  if (!winner) return 'draw';
   // Contra la IA el cartel habla del jugador; en local y en IA vs IA se usa
   // el color ganador, igual que el arte (rey blanco frente a rey oscuro).
   if (mode === 'pve') return winner === playerColor ? 'victory' : 'defeat';

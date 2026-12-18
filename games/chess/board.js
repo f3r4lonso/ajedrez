@@ -8,6 +8,7 @@ const pieceNames = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight',
 const FILES = 'abcdefgh';
 const RANKS = '87654321';
 const RESULT_ART = {
+  draw: new URL('./assets/results/draw.webp', import.meta.url).href,
   victory: new URL('./assets/results/victory.webp', import.meta.url).href,
   defeat: new URL('./assets/results/defeat.webp', import.meta.url).href,
 };
@@ -28,7 +29,7 @@ export function showResult(outcome) {
   // Repeated online updates must not reopen an already dismissed result.
   if (image.src === RESULT_ART[outcome]) return;
   image.src = RESULT_ART[outcome];
-  image.alt = outcome === 'victory' ? 'Victory' : 'Defeat';
+  image.alt = outcome[0].toUpperCase() + outcome.slice(1);
   poster.hidden = false;
 }
 

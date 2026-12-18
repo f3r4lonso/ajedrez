@@ -1,4 +1,4 @@
-const styles = ['verde', 'clasico', 'elfos', 'orcos', 'infierno'];
+const styles = ['dungeon', 'crypt', 'frost', 'magma', 'verde', 'clasico', 'elfos', 'orcos', 'infierno'];
 const storageKey = 'sma_chess_board_style';
 const cache = new Map();
 

@@ -1,9 +1,8 @@
 # Ajedrez
 
 Minijuego de ajedrez independiente. Incluye modos locales, IA con Stockfish,
-partidas privadas por enlace, chat y cuatro estilos de piezas. El tablero
-compartido es verde por defecto y ofrece cuatro mapas ilustrados opcionales.
-Clásico pixel art es el estilo inicial de las piezas.
+partidas privadas por enlace, chat, cinco estilos de piezas y nueve tableros.
+Dungeon es el estilo inicial de las piezas y del tablero.
 
 ## Ejecutarlo
 
@@ -15,8 +14,8 @@ npm test
 npm start
 ```
 
-Abre <http://localhost:8080/>. Para jugar en el mismo dispositivo o contra la
-IA, configura el modo y pulsa **Empezar partida**.
+Abre <http://localhost:8080/> y pulsa **Play chess**. Para jugar en el mismo
+dispositivo o contra la IA, configura el modo y pulsa **Start game**.
 
 Para invitar a un rival, elige **1 vs 1 por enlace**, selecciona el ritmo,
 crea una sala y comparte el enlace. La partida empieza al unirse el rival.

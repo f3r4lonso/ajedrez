@@ -8,24 +8,28 @@
     <link rel="stylesheet" href="../online/room-chat.css" />
     <link rel="stylesheet" href="../ui.css" />
     <link rel="stylesheet" href="cover.css" />
+    <link rel="stylesheet" href="dungeon.css" />
   </head>
   <body>
     <main>
-      <section id="chess-cover" aria-labelledby="cover-title">
-      <header class="chess-cover-header">
-        <h1 id="cover-title" class="sr-only">Ajedrez</h1>
-      </header>
-      <button id="fight" type="button" aria-controls="cover-menu" aria-expanded="false">
-        <img src="assets/cover/fight.png" alt="Fight" />
-      </button>
+      <section id="chess-cover" aria-label="Dungeon Chess">
+      <div id="cover-intro">
+        <header class="chess-cover-header">
+          <h1>Dungeon<br />Chess</h1>
+          <p>Play against the AI or challenge a friend.</p>
+          <button id="cover-play" type="button" aria-controls="cover-menu">Play chess</button>
+        </header>
+        <img class="cover-art" src="assets/cover/dungeon-cover.webp" alt="" width="1024" height="1024" />
+      </div>
       <div id="cover-menu" hidden>
+      <h2>Choose your opponent</h2>
       <div class="cover-modes" role="group" aria-label="Choose your opponent">
         <button type="button" data-cover-mode="pve" aria-pressed="true">
-          <img src="assets/pieces/clasico/wn.png" alt="" />
+          <img src="assets/ui/mage.webp" alt="" />
           Vs the AI
         </button>
         <button type="button" data-cover-mode="online" aria-pressed="false">
-          <img src="assets/pieces/clasico/bk.png" alt="" />
+          <img src="assets/ui/duel.webp" alt="" />
           Vs a friend
         </button>
       </div>
@@ -40,6 +44,7 @@
         </label>
         <label>Piece style
           <select id="piece-style">
+            <option value="dungeon">Dungeon</option>
             <option value="clasico">Classic</option>
             <option value="cielo-e-infierno">Heaven and hell</option>
             <option value="elfos-y-orcos">Elves and orcs</option>
@@ -48,6 +53,10 @@
         </label>
         <label>Board style
           <select id="board-style">
+            <option value="dungeon">Dungeon</option>
+            <option value="crypt">Ivory crypt</option>
+            <option value="frost">Frost</option>
+            <option value="magma">Magma</option>
             <option value="verde">Green</option>
             <option value="clasico">Classic wood</option>
             <option value="elfos">Elven forest</option>

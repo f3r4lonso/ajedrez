@@ -25,58 +25,66 @@ const test = base.extend({
   baseURL: async ({ chessOrigin }, use) => use(chessOrigin),
 });
 
-const fight = (page) => page.getByRole('button', { name: 'Fight' });
+const play = (page) => page.getByRole('button', { name: 'Play chess', exact: true });
 const startButton = (page) => page.getByRole('button', { name: 'Start game', exact: true });
 const bodyBackground = (page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundImage);
 
-test('la portada muestra el fondo ilustrado y un título accesible', async ({ page }) => {
+test('la portada separa el título y el botón del arte', async ({ page }) => {
   await page.goto(chessPath);
   await expect(page).toHaveTitle('Dungeon Chess');
-  await expect(page.getByRole('heading', { name: 'Ajedrez' })).toBeAttached();
-  expect(await bodyBackground(page)).toContain('dungeon-chess.jpg');
-  const loaded = await page.evaluate(() =>
-    document.fonts.load('12px "Press Start 2P"').then((faces) => faces.length > 0),
-  );
-  expect(loaded, 'fuente Press Start 2P local').toBe(true);
+  const heading = page.getByRole('heading', { name: 'Dungeon Chess' });
+  await expect(heading).toBeVisible();
+  expect((await heading.boundingBox()).width).toBeGreaterThan(100);
+  await expect(play(page)).toHaveText('Play chess');
+  const art = page.locator('.cover-art');
+  await expect(art).toBeVisible();
+  await expect(art).toHaveAttribute('src', /\/dungeon-cover\.webp$/);
+  await expect.poll(() => art.evaluate((image) => image.naturalWidth)).toBe(1024);
+  const button = await play(page).boundingBox();
+  const illustration = await art.boundingBox();
+  expect(button.x + button.width <= illustration.x || button.y + button.height <= illustration.y).toBe(true);
 });
 
-test('empezar partida retira el fondo y volver a la portada lo restaura', async ({ page }) => {
+test('la partida y el menú usan el fondo de mazmorra según la orientación', async ({ page }) => {
   await page.goto(chessPath);
-  await fight(page).click();
+  await play(page).click();
   await page.getByRole('button', { name: 'Start game', exact: true }).click();
   await expect(page.locator('#play-area')).toBeVisible();
-  expect(await bodyBackground(page)).toBe('none');
+  const { width, height } = page.viewportSize();
+  const scene = width > height ? 'hall.webp' : 'tower.webp';
+  expect(await bodyBackground(page)).toContain(scene);
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Resign' }).click();
   await page.getByRole('button', { name: 'Back to the title screen' }).click();
   await expect(page.locator('#chess-cover')).toBeVisible();
-  expect(await bodyBackground(page)).toContain('dungeon-chess.jpg');
+  expect(await bodyBackground(page)).toContain(scene);
 });
 
 test('la portada no desborda y sus controles son táctiles', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(chessPath);
-  await fight(page).click();
+  await play(page).click();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(360);
   const box = await page.getByRole('button', { name: 'Start game', exact: true }).boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(42);
 });
 
-test('al abrir solo se ve el fondo y el botón Fight; Fight despliega el menú', async ({ page }) => {
+test('Play chess despliega el menú y oculta la portada', async ({ page }) => {
   await page.goto(chessPath);
-  await expect(fight(page)).toBeVisible();
+  await expect(play(page)).toBeVisible();
   await expect(startButton(page)).toBeHidden();
   await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toBeHidden();
-  await fight(page).click();
+  await play(page).click();
   await expect(startButton(page)).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toBeVisible();
-  await expect(fight(page)).toBeHidden();
+  await expect(play(page)).toBeHidden();
+  await expect(page.locator('.cover-art')).toBeHidden();
 });
 
-test('los enlaces de invitación abren el menú sin pasar por Fight', async ({ page }) => {
+test('los enlaces de invitación abren el menú directamente', async ({ page }) => {
   await page.goto(chessPath + '?modo=online');
-  await expect(fight(page)).toBeHidden();
+  await expect(play(page)).toBeHidden();
   await expect(page.getByRole('combobox', { name: 'Time control' })).toBeVisible();
 });

@@ -5,6 +5,7 @@ horizontalmente y alineados por la base. Las figuras mantienen sus
 proporciones; los peones tienen una escala mínima para que se lean mejor
 en casillas pequeñas.
 
+- `dungeon/`: caballeros de plata contra el ejército oscuro (predeterminado).
 - `clasico/`: piezas tradicionales blancas y negras.
 - `cielo-e-infierno/`: ángeles y demonios.
 - `elfos-y-orcos/`: elfos y orcos.
